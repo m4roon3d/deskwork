@@ -6,6 +6,7 @@ Documents (Draft) and spreadsheets (Grid) in the browser, with an optional Gemin
 - **Editors** are [WordCraft](https://github.com/storytold/wordcraft) and [GridCraft](https://github.com/storytold/gridcraft), built from source at the commits in `engines.json` by `scripts/build-engines.sh`. `editors/rebrand.py` puts our names on them and lists every change.
 - **Gemini** uses each person's own key, kept in their browser. Code is in `app/ai/`.
 - **Macros** are read from the workbook by `app/macros/project.js` and run in a worker by [vba-interpreter](https://github.com/ChristopherVR/vba-interpreter). `app/macros/excel.js` is the Excel object model they see, and `tests/macros/cases.mjs` is what it's known to handle.
+- **Queries** (Power Query's M language) are read from the workbook by `app/queries/mashup.js` and run in a worker. `evaluate.js` is the language, `library.js` its functions, and `tests/queries/cases.mjs` is what's known to work. Databases and web addresses can't be reached from a browser page.
 
 ## Work on it
 

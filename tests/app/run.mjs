@@ -133,6 +133,28 @@ const tests = {
     await p.getByRole('button', { name: 'Back to macros' }).click(); await p.fill('#tools textarea', 'Sub Forever()\n    Dim n As Double\n    Do\n        n = n + 1\n    Loop\nEnd Sub'); await p.getByRole('button', { name: 'Run', exact: true }).click(); await p.waitForTimeout(700); await p.getByRole('button', { name: 'Stop' }).click(); await p.locator('#tools', { hasText: 'You stopped this macro' }).waitFor();
     await p.context().close();
   },
+  async 'queries panel'() {
+    if (!grid) return;
+    const p = await session(); await p.goto(base); await openFile(p, join(root, 'tests/queries/sample.xlsx')); await ready(p); await p.waitForTimeout(real ? 1500 : 300);
+    const read = async (range, sheet) => (await engine(p, 'request', 'sheet.read', { range, sheet })).values, worth = (f) => engine(p, 'execute', 'formulas.evaluate', { formula: f }), T = p.locator('#tools');
+    await p.click('#tool'); await p.getByRole('tab', { name: 'Queries' }).click(); await T.getByText('SalesClean').waitFor(); await shot(p, 'queries');
+    await T.getByRole('button', { name: 'SalesClean' }).click(); await T.locator('.preview tbody tr').nth(3).waitFor(); assert.equal(await T.locator('.preview th').allTextContents().then((x) => x.join()), 'Region,Units'); await shot(p, 'queries-open');
+    await p.selectOption('#step', 'Filtered'); await T.locator('.preview th', { hasText: 'Price' }).waitFor(); await p.getByRole('button', { name: 'Load to a sheet' }).click(); await T.locator('.result, [role=status] .soft', { hasText: /SalesClean/ }).first().waitFor();
+    const check = async () => { const got = await read('A2:B5', 'SalesClean'); assert.equal(got.length, 4); for (const [region, units] of got) assert.equal(units, await worth(`=SUMIFS(Sales!C2:C61,Sales!A2:A61,"${region}",Sales!C2:C61,">10")`)); return got; };
+    await check(); const d = await engine(p, 'inspect'); assert.equal(d.undo[0], 'Load SalesClean'); assert.equal(d.sheets.find((s) => s.name === 'SalesClean').tables[0].name, 'SalesClean'); await p.waitForTimeout(600); await shot(p, 'queries-loaded');
+    // Changing the source and refreshing changes the result, in the same table.
+    await engine(p, 'execute', 'range.setValues', { range: 'Sales!A2', values: [['Central', 'Crate', 400]] }); await p.getByRole('button', { name: 'Back to queries' }).click(); await T.getByText('Fills the table SalesClean on SalesClean').waitFor(); await p.getByRole('button', { name: 'Refresh' }).click(); await T.locator('.result', { hasText: '5 rows in SalesClean' }).waitFor();
+    assert.ok((await read('A2:B6', 'SalesClean')).some(([r, u]) => r === 'Central' && u === 400)); assert.equal((await engine(p, 'inspect')).sheets.find((s) => s.name === 'SalesClean').tables[0].range, 'A1:B6');
+    // A result that grew must not cover someone's own cells.
+    await engine(p, 'execute', 'range.setValues', { range: 'SalesClean!A7', values: [['my note']] }); await engine(p, 'execute', 'range.setValues', { range: 'Sales!A3', values: [['Coast', 'Crate', 90]] }); await p.getByRole('button', { name: 'Refresh' }).click(); await T.locator('.problem', { hasText: 'would cover other cells at A7:B7' }).waitFor(); assert.equal((await read('A7', 'SalesClean'))[0][0], 'my note');
+    // A new query from a file.
+    await p.getByRole('button', { name: 'New query' }).click(); await shot(p, 'queries-new'); await p.setInputFiles('#query-source', { name: 'rates.csv', mimeType: 'text/csv', buffer: Buffer.from('Lane;Rate\r\nNorth;12.5\r\nSouth;9\r\n') }); await T.locator('.preview td', { hasText: '12.5' }).waitFor();
+    await p.fill('#tools textarea', 'let\n    Source = Csv.Document(File.Contents("rates.csv"), [Delimiter = ";"]),\n    Headers = Table.PromoteHeaders(Source)\n    Typed = 1\nin\n    Typed'); await p.getByRole('button', { name: 'Update preview' }).click(); await T.locator('.problem', { hasText: 'Line 4' }).waitFor();
+    await p.fill('#tools textarea', 'let\n    Source = Csv.Document(File.Contents("rates.csv"), [Delimiter = ";"]),\n    Headers = Table.PromoteHeaders(Source),\n    Typed = Table.TransformColumnTypes(Headers, {{"Rate", type number}})\nin\n    Typed'); await p.getByRole('button', { name: 'Load to a sheet' }).click();
+    await p.getByRole('button', { name: 'Refresh the sheet' }).waitFor(); assert.deepEqual(await read('A1:B3', 'rates'), [['Lane', 'Rate'], ['North', 12.5], ['South', 9]]); await shot(p, 'queries-file');
+    await p.click('#save'); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(500); await p.reload(); await ready(p); await p.click('#tool'); await p.getByRole('tab', { name: 'Queries' }).click(); await T.getByRole('button', { name: 'rates' }).waitFor();
+    await p.context().close();
+  },
   async 'macros in Grid itself'() {
     if (!grid) return;
     const p = await session(); await p.goto(base + 'editor.html?app=grid'); await ready(p); const bad = [], only = process.env.CASE; let trips = 0;

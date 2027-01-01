@@ -13,9 +13,9 @@ for (const f of await readdir(dist)) {
   const text = await readFile(join(dist, f), 'utf8');
   await writeFile(join(dist, f), text.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (!(k in values)) throw new Error(`${f}: no value for ${k}`); return f.endsWith('.html') ? esc(values[k]) : JSON.stringify(values[k]).slice(1, -1); }));
 }
-// The macro runner is bundled with the VBA interpreter it needs; its source files aren't served separately.
-await build({ entryPoints: [join(root, 'app/macros/worker.js')], outfile: join(dist, 'macros/worker.js'), bundle: true, format: 'esm', target: 'es2022', minify: true, allowOverwrite: true, legalComments: 'none', logLevel: 'warning' });
-for (const f of ['run', 'excel', 'cells', 'constants', 'refs']) await rm(join(dist, `macros/${f}.js`));
+// The macro and query runners are each bundled into one file, the first with the VBA interpreter it needs.
+await build({ entryPoints: ['macros', 'queries'].map((d) => join(root, `app/${d}/worker.js`)), outbase: join(root, 'app'), outdir: dist, bundle: true, format: 'esm', target: 'es2022', minify: true, allowOverwrite: true, legalComments: 'none', logLevel: 'warning' });
+for (const f of ['macros/run', 'macros/excel', 'macros/cells', 'macros/constants', 'queries/run', 'queries/evaluate', 'queries/library', 'queries/values', 'queries/workbook']) await rm(join(dist, `${f}.js`));
 await mkdir(join(dist, 'licences')); await cp(join(root, 'node_modules/vba-interpreter/LICENSE'), join(dist, 'licences/vba-interpreter.txt'));
 const font = join(root, 'node_modules/@fontsource-variable/archivo');
 await mkdir(join(dist, 'fonts')); await cp(join(font, 'files/archivo-latin-standard-normal.woff2'), join(dist, 'fonts/archivo.woff2')); await cp(join(font, 'LICENSE'), join(dist, 'fonts/LICENSE'));

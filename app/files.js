@@ -28,13 +28,15 @@ export async function listFiles() {
   const all = await tx('readonly', (s) => s.getAll());
   return all.sort((a, b) => b.at - a.at);
 }
-export async function putFile({ id = crypto.randomUUID(), name, app, bytes, handle = null }) {
+/** `kept` holds what people added to a file here that the file itself can't hold yet, such as queries they wrote. */
+export async function putFile({ id = crypto.randomUUID(), name, app, bytes, handle = null, kept = {} }) {
   if (bytes.byteLength > MAX_KEPT_BYTES) bytes = null;
-  const rec = { id, name, app, bytes, handle, at: Date.now() };
+  const rec = { id, name, app, bytes, handle, kept, at: Date.now() };
   await tx('readwrite', (s) => s.put(rec));
   for (const old of (await listFiles()).slice(KEEP)) await removeFile(old.id);
   return rec;
 }
+export const noteFile = async (id, kept) => { const rec = await getFile(id); if (rec) await tx('readwrite', (s) => s.put({ ...rec, kept })); };
 
 const ACCEPT = Object.values(TYPES).flatMap((t) => t.ext.map((e) => '.' + e));
 /** Asks for a file. Returns { name, bytes, handle } or null when cancelled. */

@@ -1,14 +1,15 @@
 import { paintFlags } from './flags.js';
 import { Engine } from './engine.js';
-import { TYPES, download, extOf, getFile, putFile, writeTo } from './files.js';
+import { TYPES, download, extOf, getFile, noteFile, putFile, writeTo } from './files.js';
 import { mountPanel } from './ai/panel.js';
 import { macrosPanel } from './macros/panel.js';
+import { queriesPanel } from './queries/panel.js';
 import { mountTools } from './tools.js';
 paintFlags();
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const app = q.get('app') === 'grid' ? 'grid' : 'draft';
 document.body.dataset.app = app;
-let file = null, dirty = false, pending = null;
+let file = null, dirty = false, pending = null, kept = {};
 const engine = new Engine($('frame'), app);
 
 const title = () => { $('name').textContent = file?.name ?? (app === 'grid' ? 'New workbook' : 'New document'); document.title = `${$('name').textContent} - ${document.body.dataset[app]}`; };
@@ -24,7 +25,7 @@ engine.addEventListener('ready', async () => {
   const id = q.get('id');
   file = id ? await getFile(id).catch(() => null) : null;
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
-  await engine.start(file);
+  kept = file?.kept ?? {}; await engine.start(file);
   title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
 });
 engine.addEventListener('failed', (e) => {
@@ -41,7 +42,7 @@ engine.addEventListener('save', async (e) => {
   if (!isDocument) { download(name, bytes); return toast(`${name} was downloaded.`); }
   const sameFile = file && extOf(file.name) === extOf(name) && (file.name === name || app === 'grid');
   const handle = sameFile ? file.handle : null, shown = sameFile ? file.name : name;
-  file = await putFile({ id: sameFile ? file.id : undefined, name: shown, app, bytes: bytes.slice(0), handle }).catch(() => ({ name: shown, app, handle }));
+  file = await putFile({ id: sameFile ? file.id : undefined, name: shown, app, bytes: bytes.slice(0), handle, kept }).catch(() => ({ name: shown, app, handle }));
   if (file.id) history.replaceState(null, '', `editor.html?app=${app}&id=${file.id}`);
   title();
   if (handle) return store(handle, bytes);
@@ -67,6 +68,8 @@ $('save').onclick = () => engine.save().catch((err) => toast(err.message));
 mountPanel({ engine, app, root: $('panel'), toggle: $('ask') });
 /** Keeps people out of the sheet while a tool is changing it. */
 const cover = (text) => { $('cover').hidden = !text; $('cover').textContent = text ?? ''; $('frame').inert = !!text; $('save').disabled = !!text; };
-if (app === 'grid') { $('tool').hidden = false; const shared = { engine, file: () => file, save: () => $('save').click(), cover }; mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared)] }); }
+if (app === 'grid') { $('tool').hidden = false; /** Reads or stores something that belongs with this file but isn't in it. */
+  const keep = (what, value) => { if (value === undefined) return kept[what]; kept = { ...kept, [what]: value }; if (file?.id) noteFile(file.id, kept).catch((e) => console.warn(e)); return value; };
+  const shared = { engine, file: () => file, save: () => $('save').click(), cover, keep }; mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared), queriesPanel(shared)] }); }
 title();
 window.deskwork = { engine }; // for the automated tests

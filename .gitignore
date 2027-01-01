@@ -15,3 +15,5 @@ engines/
 __pycache__/
 # A made-up workbook for the tests. Its macro project is the sample from XlsxWriter (BSD-2-Clause).
 !tests/macros/sample.xlsm
+# Made up too: a table, and a query that totals it.
+!tests/queries/sample.xlsx
