@@ -24,7 +24,13 @@ jobs:
           tar xzf "$W"/xw/*.tar.gz -C "$W/xw"
           python tests/engines/make_xlsx.py "$W/samples" "$W/xw/xlsxwriter-3.3.8/examples/vbaProject.bin"
           python tests/engines/make_docx.py "$W/samples"
-          ls -l "$W/samples"
+          python - "$W/large.xlsx" <<'PY'
+          import openpyxl, sys
+          wb = openpyxl.Workbook(write_only=True); ws = wb.create_sheet('Big'); ws.append(['Id', 'Lane', 'Qty', 'Rate', 'Total'])
+          for i in range(2, 100002): ws.append([i, f'Lane {i % 97}', i % 50, 1 + i % 13, f'=C{i}*D{i}'])
+          wb.save(sys.argv[1])
+          PY
+          ls -l "$W/samples" "$W/large.xlsx"
       - name: ONLYOFFICE
         continue-on-error: true
         run: |
@@ -32,19 +38,20 @@ jobs:
           gh release view -R ONLYOFFICE/DocumentBuilder --json tagName -q '"ONLYOFFICE Document Builder " + .tagName' | tee "$W/oo.txt"
           gh release download -R ONLYOFFICE/DocumentBuilder -p onlyoffice-documentbuilder-linux-x86_64.tar.xz -D "$W"
           tar xJf "$W/onlyoffice-documentbuilder-linux-x86_64.tar.xz" -C "$W/oo"
-          tests/engines/run_onlyoffice.sh "$W/samples" "$W/out-onlyoffice" "$W/oo"
+          tests/engines/run_onlyoffice.sh "$W/samples" "$W/out-onlyoffice" "$W/oo" "$W/large.xlsx"
       - name: WordCraft and GridCraft
         continue-on-error: true
         run: |
           word=$(tests/engines/get_craft.sh wordcraft "$W/craft")
           grid=$(tests/engines/get_craft.sh gridcraft "$W/craft")
-          tests/engines/run_crafts.sh "$W/samples" "$W/out-craft" "$word" "$grid"
+          tests/engines/run_crafts.sh "$W/samples" "$W/out-craft" "$word" "$grid" "$W/large.xlsx"
       - name: Report
         if: always()
         run: |
           {
             echo "## Engine test"; cat "$W/oo.txt" "$W/craft/versions.txt" 2>/dev/null | sed 's/^/- /'
             python tests/engines/compare.py "$W/samples" "ONLYOFFICE=$W/out-onlyoffice" "WordCraft / GridCraft=$W/out-craft"
+            echo; echo "### Large workbook (100,000 rows, 100,000 formulas)"; echo; ls -l "$W"/large-*.xlsx | awk '{print "- " $NF ": " $5 " bytes"}'
             echo; echo "### Browser download size"; echo
             for r in cryptpad/onlyoffice-editor cryptpad/onlyoffice-x2t-wasm storytold/wordcraft storytold/gridcraft; do
               gh release view -R "$r" --json tagName,assets -q '.tagName as $t | .assets[] | select(.name | test("web.*zip$|^onlyoffice.*zip$|^x2t.zip$")) | "- '"$r"' \($t) \(.name): \(.size / 1048576 | floor) MB"' || true

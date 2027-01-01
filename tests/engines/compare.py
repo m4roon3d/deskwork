@@ -46,7 +46,7 @@ def excel(path, ref):
         'Formulas kept': all(str(f['Summary'].cell(i, 2).value).upper().startswith('=SUMIFS(') for i in range(2, 6)),
         'Totals correct': all(isinstance(got.get(n), (int, float)) and abs(got[n] - w) < 0.01 for n, w in want.items()),
         'Excel table': 'tblSales' in f['Sales'].tables,
-        'Conditional formatting': len(f['Sales'].conditional_formatting) > 0,
+        'Conditional formatting': bool(re.search(r'conditionalFormatting\b.*?cellIs.*?30', text(p, r'xl/worksheets/sheet\d+\.xml'), re.S)),
         'Chart': any(re.fullmatch(r'xl/charts/chart\d+\.xml', n) for n in p),
     }
     if query(r):
@@ -61,6 +61,10 @@ def check(saved, ref):
     try: return word(saved) if ref.suffix == '.docx' else excel(saved, ref)
     except Exception as e: return {'Opens': False, 'error': repr(e)}
 
+def edited(saved, ref):
+    p = parts(saved); s = re.sub('<[^>]+>', '', text(p, r'word/document\d*\.xml' if ref.suffix == '.docx' else r'xl/(sharedStrings|worksheets/sheet\d+)\.xml'))
+    return ('Edited by the test.' if ref.suffix == '.docx' else 'edited') in s
+
 samples = pathlib.Path(sys.argv[1]); engines = dict(a.split('=', 1) for a in sys.argv[2:])
 for ref in sorted(samples.iterdir()):
     base = check(ref, ref)   # the sample itself must pass; its totals are blank until an engine calculates them
@@ -69,5 +73,6 @@ for ref in sorted(samples.iterdir()):
     print(f"\n### {ref.name}\n\n| Feature | {' | '.join(engines)} |\n|---|{'---|' * len(engines)}")
     for k in base:
         print(f"| {k} | " + ' | '.join('not saved' if r is None else 'kept' if r.get(k) else 'unreadable' if 'error' in r else 'LOST' for r in res.values()) + ' |')
+    print('| *Test edit was saved* | ' + ' | '.join('not saved' if r is None else 'yes' if edited(pathlib.Path(d) / ref.name, ref) else 'no' for r, d in zip(res.values(), engines.values())) + ' |')
     for e, r in res.items():
         if r and 'error' in r: print(f"\n{e} could not be read: `{r['error']}`")
