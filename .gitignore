@@ -17,3 +17,5 @@ __pycache__/
 !tests/macros/sample.xlsm
 # Made up too: a table, and a query that totals it.
 !tests/queries/sample.xlsx
+model/target/
+model/engine/

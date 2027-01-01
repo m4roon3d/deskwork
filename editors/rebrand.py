@@ -123,6 +123,8 @@ else:
 '''))
     # Macros do run here, from the Tools panel, so the editor mustn't say that they can't.
     edit('crates/xlsx/src/read.rs', ('                cx.warn("macros (VBA project) were kept but not executed");\n', ''))
+    # The Data model tab opens a model that Excel made.
+    edit('crates/xlsx/src/passthrough/read.rs', ('''Ok(()) => cx.warn("the workbook's Data Model is kept for saving as it is; it can't be viewed, edited or refreshed here"),''', 'Ok(()) => {}'))
     # Something kept as it was goes in the yellow bar. Only something lost is worth a box that stops work.
     edit('crates/engine/src/cmd/file.rs', ('filter(|w| *w != crate::io::DECRYPTED_NOTICE)', 'filter(|w| *w != crate::io::DECRYPTED_NOTICE && !w.contains("kept for saving as it is"))'))
     edit('crates/ui-egui/src/tabs.rs', ('"Macros preserved (not executed)").font(theme::ui_font(12.5)).color(t.danger)', '"Has macros").font(theme::ui_font(12.5)).color(t.text_dim)'))
