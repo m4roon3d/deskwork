@@ -16,7 +16,7 @@ function ask(title, body, buttons, usual, field) {
 }
 const START = 'Sub MyMacro()\n    \nEnd Sub\n';
 
-export function macrosPanel({ engine, file, save, cover }) {
+export function macrosPanel({ engine, file, save, cover, keep }) {
   const root = el('div', { className: 'pad' });
   let project = null, seen, worker = null, own = null, running = null;
   const start = () => { worker?.terminate(); worker = new Worker('macros/worker.js', { type: 'module' }); return worker; };
@@ -28,7 +28,7 @@ export function macrosPanel({ engine, file, save, cover }) {
     fill(root, el('p', { className: 'soft', textContent: 'Looking for macros' })); seen = f?.id;
     try { project = f?.bytes && /\.(xlsm|xltm|xlsb|xls|xlam)$/i.test(f.name) ? await readMacros(f.bytes.slice(0)) : { modules: [], codeNames: {} }; }
     catch (e) { console.error(e); project = { modules: [], codeNames: {}, broken: true }; }
-    await home();
+    own ??= keep('macro') ?? null; await home();
   }
   async function home() {
     const { macros, problems } = project.modules.length ? await list(project.modules) : { macros: [], problems: [] };
@@ -53,13 +53,13 @@ export function macrosPanel({ engine, file, save, cover }) {
     const box = el('textarea', { className: 'code', rows: 14, spellcheck: false, value: own ?? START, oninput: () => { own = box.value; } }); box.setAttribute('aria-label', 'Macro code'); box.autocapitalize = 'off';
     const note = el('p', { className: 'problem', role: 'alert', hidden: true }), picks = el('div', { className: 'row wrap' });
     const go = async () => {
-      own = box.value; note.hidden = true; picks.replaceChildren(); const mine = [...project.modules.filter((m) => m.name !== 'YourMacro'), { name: 'YourMacro', kind: 'standard', source: own }];
+      own = box.value; keep('macro', own); note.hidden = true; picks.replaceChildren(); const mine = [...project.modules.filter((m) => m.name !== 'YourMacro'), { name: 'YourMacro', kind: 'standard', source: own }];
       const { macros, problems } = await list(mine), bad = problems.find((p) => p.module === 'YourMacro'), found = macros.filter((m) => m.module === 'YourMacro');
       if (bad || !found.length) { note.textContent = bad ? `${bad.line ? `Line ${bad.line}: ` : ''}${bad.text}` : 'Start the macro with a line such as Sub MyMacro() and end it with End Sub.'; note.hidden = false; return; }
       if (found.length === 1) return run(mine, `YourMacro.${found[0].name}`, edit);
       picks.replaceChildren(el('span', { textContent: 'Run which one?' }), ...found.map((m) => el('button', { type: 'button', textContent: m.name, onclick: () => run(mine, `YourMacro.${m.name}`, edit) })));
     };
-    fill(root, back(), el('p', { className: 'soft', textContent: 'Paste VBA from Excel or write your own. It\'s kept until you close this page, and isn\'t saved in the workbook.' }), box, note, picks, el('button', { type: 'button', className: 'primary', textContent: 'Run', onclick: go }));
+    fill(root, back(), el('p', { className: 'soft', textContent: 'Paste VBA from Excel or write your own. It\'s kept in this browser with this file, and isn\'t saved inside the workbook yet.' }), box, note, picks, el('button', { type: 'button', className: 'primary', textContent: 'Run', onclick: go }));
     box.focus();
   }
 

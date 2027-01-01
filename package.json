@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/app/run.mjs"
+    "test": "node tests/queries/run.mjs && node tests/app/run.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "6.0.3",
