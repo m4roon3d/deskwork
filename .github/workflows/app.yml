@@ -7,7 +7,26 @@ on:
 permissions: { contents: read }
 concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }
 jobs:
+  # The editors take a while to build, so each is built once and kept until its source or our changes to it move.
+  engine:
+    strategy: { matrix: { app: [draft, grid] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with: { path: 'engines/${{ matrix.app }}', key: "engine-${{ matrix.app }}-${{ hashFiles('editors/**', 'engines.json', 'brand.json', 'scripts/build-engines.sh') }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+          gh release download v0.21.14 -R trunk-rs/trunk -p trunk-x86_64-unknown-linux-gnu.tar.gz -O - | sudo tar xz -C /usr/local/bin
+          scripts/build-engines.sh ${{ matrix.app }} engines
+      - uses: actions/upload-artifact@v4
+        with: { name: 'engine-${{ matrix.app }}', path: 'engines/${{ matrix.app }}', retention-days: 1, include-hidden-files: true }
   test:
+    needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -16,7 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
-      - run: scripts/get-engines.sh "$RUNNER_TEMP/engines"
+      - uses: actions/download-artifact@v4
+        with: { name: engine-draft, path: '${{ runner.temp }}/engines/draft' }
+      - uses: actions/download-artifact@v4
+        with: { name: engine-grid, path: '${{ runner.temp }}/engines/grid' }
       - name: Build
         run: ENGINES="$RUNNER_TEMP/engines" npm run build
       - name: Test

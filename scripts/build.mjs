@@ -1,9 +1,10 @@
 // Builds the site into dist/: app files with the names from brand.json filled in, the font, and the editor engines.
-// Engines come from the official release zips, unpacked in the folder given as ENGINES (draft/ and grid/).
+// ENGINES is the folder scripts/build-engines.sh wrote (draft/ and grid/); without it, stand-ins used by the tests go in.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist');
-const values = { ...JSON.parse(await readFile(join(root, 'brand.json'))), ...JSON.parse(await readFile(join(root, 'engines.json'))), build: process.env.GITHUB_SHA?.slice(0, 12) ?? String(Date.now()) };
+const engineInfo = JSON.parse(await readFile(join(root, 'engines.json')));
+const values = { ...JSON.parse(await readFile(join(root, 'brand.json'))), wordVersion: engineInfo.draft.version, gridVersion: engineInfo.grid.version, build: process.env.GITHUB_SHA?.slice(0, 12) ?? String(Date.now()) };
 await rm(dist, { recursive: true, force: true }); await cp(join(root, 'app'), dist, { recursive: true });
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 for (const f of await readdir(dist)) {
