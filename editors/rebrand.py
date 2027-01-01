@@ -115,6 +115,8 @@ else:
 ''', '''            ui.hyperlink_to("Source code: github.com/storytold/gridcraft", "https://github.com/storytold/gridcraft");
             ui.label("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the GridCraft contributors.");
 '''))
+    # Two requests our panels use: many commands in one frame, and one undo step for everything a macro does.
+    edit('crates/ui-egui/src/control.rs', ('        "engine.journal" => ok(', (here / 'grid-requests.rs').read_text() + '        "engine.journal" => ok('))
 
 (root / 'CHANGES-FROM-ORIGINAL.md').write_text(f'''# {brand} is a modified version of {OLD}
 
@@ -124,6 +126,6 @@ It is licensed under the MIT License or the Apache License 2.0; both texts, the 
 {suite} is not affiliated with or endorsed by the ArtCraft team. Please report problems with {brand} to {suite}, not to them.
 
 Changed here: the name in the interface, the icon, and the loading text; the community buttons and product links are
-removed; and, inside the {suite} page, the editor's second title bar and start screen are not drawn.
+removed; and, inside the {suite} page, the editor's second title bar and start screen are not drawn. {"Grid also answers two more requests from the page, deskwork.batch and deskwork.group." if app == "grid" else ""}
 The exact edits are in editors/rebrand.py in the {suite} source.
 ''')
