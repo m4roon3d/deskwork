@@ -97,3 +97,6 @@ export async function readMacros(buffer) {
   }
   return { modules: streams ? readProject(streams) : [], codeNames };
 }
+
+/** Whether a workbook has macros, without reading them. */
+export const hasMacros = (buffer) => !!openZip(buffer)?.names.some((n) => /(^|\/)vbaProject\.bin$/i.test(n));
