@@ -2,6 +2,7 @@
 // ENGINES is the folder scripts/build-engines.sh wrote (draft/ and grid/); without it, stand-ins used by the tests go in.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { build } from 'esbuild';
 const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist');
 const engineInfo = JSON.parse(await readFile(join(root, 'engines.json')));
 const values = { ...JSON.parse(await readFile(join(root, 'brand.json'))), wordVersion: engineInfo.draft.version, gridVersion: engineInfo.grid.version, build: process.env.GITHUB_SHA?.slice(0, 12) ?? String(Date.now()) };
@@ -12,6 +13,10 @@ for (const f of await readdir(dist)) {
   const text = await readFile(join(dist, f), 'utf8');
   await writeFile(join(dist, f), text.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (!(k in values)) throw new Error(`${f}: no value for ${k}`); return f.endsWith('.html') ? esc(values[k]) : JSON.stringify(values[k]).slice(1, -1); }));
 }
+// The macro runner is bundled with the VBA interpreter it needs; its source files aren't served separately.
+await build({ entryPoints: [join(root, 'app/macros/worker.js')], outfile: join(dist, 'macros/worker.js'), bundle: true, format: 'esm', target: 'es2022', minify: true, allowOverwrite: true, legalComments: 'none', logLevel: 'warning' });
+for (const f of ['run', 'excel', 'cells', 'constants', 'refs']) await rm(join(dist, `macros/${f}.js`));
+await mkdir(join(dist, 'licences')); await cp(join(root, 'node_modules/vba-interpreter/LICENSE'), join(dist, 'licences/vba-interpreter.txt'));
 const font = join(root, 'node_modules/@fontsource-variable/archivo');
 await mkdir(join(dist, 'fonts')); await cp(join(font, 'files/archivo-latin-standard-normal.woff2'), join(dist, 'fonts/archivo.woff2')); await cp(join(font, 'LICENSE'), join(dist, 'fonts/LICENSE'));
 const engines = process.env.ENGINES ?? join(root, 'tests/app/mock-engines');

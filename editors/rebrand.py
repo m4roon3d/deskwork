@@ -73,6 +73,12 @@ shutil.copy(here / f'marks/{app}-128.png', root / f'assets/app-icon/hicolor/128x
 shutil.copy(here / f'marks/{app}.ico', root / f'assets/app-icon/{slug}.ico')
 edit(f'apps/{slug}-web/index.html', (f'<title>{OLD}</title>', f'<title>{brand}</title>'), (f'Loading {OLD}&hellip;', f'Opening {brand}&hellip;'))
 
+# The name that signs comments and tracked changes until someone sets their own.
+for p in (root / 'crates/engine/src').rglob('*.rs'):
+    t = p.read_text()
+    if f'"{brand} User"' in t:
+        p.write_text(t.replace(f'"{brand} User"', f'"{suite} user"'))
+
 based = f'{brand} is part of {suite}. It is a modified version of {OLD}, a free, open-source app by the ArtCraft team.'
 if app == 'draft':
     edit('crates/ui-egui/src/prefs.rs', ('show_discord: true,', 'show_discord: false,'))
@@ -115,6 +121,11 @@ else:
 ''', '''            ui.hyperlink_to("Source code: github.com/storytold/gridcraft", "https://github.com/storytold/gridcraft");
             ui.label("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the GridCraft contributors.");
 '''))
+    # Macros do run here, from the Tools panel, so the editor mustn't say that they can't.
+    edit('crates/xlsx/src/read.rs', ('                cx.warn("macros (VBA project) were kept but not executed");\n', ''))
+    # Something kept as it was goes in the yellow bar. Only something lost is worth a box that stops work.
+    edit('crates/engine/src/cmd/file.rs', ('filter(|w| *w != crate::io::DECRYPTED_NOTICE)', 'filter(|w| *w != crate::io::DECRYPTED_NOTICE && !w.contains("kept for saving as it is"))'))
+    edit('crates/ui-egui/src/tabs.rs', ('"Macros preserved (not executed)").font(theme::ui_font(12.5)).color(t.danger)', '"Has macros").font(theme::ui_font(12.5)).color(t.text_dim)'))
     # Two requests our panels use: many commands in one frame, and one undo step for everything a macro does.
     edit('crates/ui-egui/src/control.rs', ('        "engine.journal" => ok(', (here / 'grid-requests.rs').read_text() + '        "engine.journal" => ok('))
 
