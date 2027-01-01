@@ -8,15 +8,19 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { runMacro } from '../../app/macros/run.js';
 import { cases, rows } from '../macros/cases.mjs';
+import { dates, flat, sales, tables as star } from '../model/star.mjs';
 const root = new URL('../..', import.meta.url).pathname, dist = join(root, 'dist'), real = !!process.env.ENGINES, shots = join(root, 'work/shots');
 mkdirSync(shots, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 const missing = [];
 // ENGINE: the spreadsheet engine as a program (tests/macros/stdio.rs), for testing panels without the real editor.
+const calc = process.env.MODEL && !process.env.MODEL_DIR ? spawn(process.env.MODEL) : null, sums = [], dax = !!(calc || process.env.MODEL_DIR);
+if (calc) createInterface({ input: calc.stdout }).on('line', (l) => sums.shift()(l));
 const program = process.env.ENGINE && !real ? spawn(process.env.ENGINE) : null, asked = [], grid = real || !!program;
 if (program) createInterface({ input: program.stdout }).on('line', (l) => asked.shift()(l));
 const server = createServer((q, s) => {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/deskwork\//, '/');
+  if (calc && path === '/model-rpc') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { sums.push((l) => s.end(l)); calc.stdin.write(b.replace(/\n/g, ' ') + '\n'); }); return; }
   if (program && path === '/engine-rpc') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { asked.push((l) => { s.writeHead(200, { 'content-type': 'application/json' }); s.end(l); }); program.stdin.write(b.replace(/\n/g, ' ') + '\n'); }); return; }
   if (program && path === '/engines/grid/index.html') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end(readFileSync(join(root, 'tests/app/bridge/grid.html'))); }
   try { const f = join(dist, normalize(path.endsWith('/') ? path + 'index.html' : path)); const b = readFileSync(f); s.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' }); s.end(b); }
@@ -155,6 +159,22 @@ const tests = {
     await p.click('#save'); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(500); await p.reload(); await ready(p); await p.click('#tool'); await p.getByRole('tab', { name: 'Queries' }).click(); await T.getByRole('button', { name: 'rates' }).waitFor();
     await p.context().close();
   },
+  async 'data model panel'() {
+    if (!grid || !dax) return;
+    const p = await session(); await p.goto(base + 'editor.html?app=grid'); await ready(p); const exec = (c, q = {}) => engine(p, 'execute', c, q), T = p.locator('#tools'), read = async (range, sheet) => (await engine(p, 'request', 'sheet.read', { range, sheet })).values, button = (name) => T.getByRole('button', { name, exact: true });
+    for (const t of star.slice(0, 3)) { const w = t.columns.length, n = t.columns[0].values.length, end = String.fromCharCode(64 + w); await exec('home.insertSheet', { name: `${t.name} data` }); await exec('range.setValues', { range: 'A1', values: [t.columns.map((c) => c.name), ...Array.from({ length: n }, (_, i) => t.columns.map((c) => c.values[i]))] }); if (t.name === 'Sales') await exec('home.numberFormat', { range: `A2:A${n + 1}`, format: 'Short Date' }); await exec('insert.table', { range: `A1:${end}${n + 1}`, header: true, name: t.name }); }
+    await p.click('#tool'); await p.getByRole('tab', { name: 'Data model' }).click(); await T.getByText('A data model links several tables').waitFor(); await button('Add').click(); await button('Add to the model').click();
+    await T.getByText('Sales[Product] matches Products[Code]').waitFor(); await shot(p, 'model-links'); await T.locator('.group', { hasText: 'Sales[Product] matches' }).getByRole('button', { name: 'Link' }).click(); await T.locator('li', { hasText: 'Sales[Product] to Products[Code]' }).waitFor(); await T.locator('.group', { hasText: 'Sales[Customer] matches' }).getByRole('button', { name: 'Link' }).click(); await T.locator('li', { hasText: 'Sales[Customer] to Customers[Id]' }).waitFor();
+    const measure = async (name, formula) => { await T.locator('section', { hasText: 'Measures' }).getByRole('button', { name: 'Add', exact: true }).click(); await p.fill('#m-name', name); await p.fill('#tools textarea', formula); await button('Save measure').click(); };
+    await measure('Revenue', 'SUMX(Sales, Sales[Qty] * RELATED(Products[Price]))'); const revenue = flat.reduce((a, r) => a + r.qty * r.price, 0); await T.locator('li', { hasText: 'Revenue' }).getByText(revenue.toLocaleString('en-US')).waitFor();
+    await measure('Bad', 'SUM(Sales[Nope])'); await T.locator('.problem', { hasText: 'Nope' }).waitFor(); await p.fill('#tools textarea', 'DIVIDE([Revenue], CALCULATE([Revenue], ALL(Products)))'); await p.fill('#m-name', 'Share'); await button('Save measure').click(); await T.locator('li', { hasText: 'Share' }).waitFor(); await shot(p, 'model');
+    await button('New PivotTable').click(); await T.getByLabel('Add a field to Rows').selectOption('Products[Group]'); await T.getByLabel('Add a field to Columns').selectOption('Customers[Region]'); await T.getByLabel('Add a value').selectOption({ label: 'Revenue' }); await T.locator('.preview tbody tr').nth(3).waitFor(); await shot(p, 'model-pivot'); await button('Put on a sheet').click(); await T.locator('.result', { hasText: 'is on Pivot 1' }).waitFor();
+    const want = (f) => flat.filter(f).reduce((a, r) => a + r.qty * r.price, 0), check = async (name, more = 0) => { const got = await read('A1:D5', name); assert.deepEqual(got[0], ['Group', 'North', 'South', 'Grand Total']); for (const [g, n, s, t] of got.slice(1, 4)) { const a = want((r) => r.group === g && r.region === 'North') + (g === 'Box' ? more : 0), b = want((r) => r.group === g && r.region === 'South'); assert.deepEqual([n, s, t].map((x) => Math.round(x * 100)), [a, b, a + b].map((x) => Math.round(x * 100))); } assert.equal(got[4][0], 'Grand Total'); assert.ok(Math.abs(got[4][3] - revenue - more) < 1e-6); };
+    await check('Pivot 1'); await p.waitForTimeout(600); await shot(p, 'model-sheet'); assert.equal((await engine(p, 'inspect')).undo[0], 'Load Pivot 1');
+    // A new sale shows up after a refresh: 100 more crates at 10 each, in the North.
+    const first = sales.findIndex((x) => x[1] === 'P1' && x[2] === 'C1'); await exec('range.setValues', { range: `'Sales data'!D${first + 2}`, values: [[sales[first][3] + 100]] }); await button('Back to the model').click(); await button('Refresh').click(); await T.locator('li', { hasText: 'Revenue' }).getByText((revenue + 1000).toLocaleString('en-US')).waitFor(); await check('Pivot 1', 1000);
+    await p.context().close();
+  },
   async 'macros in Grid itself'() {
     if (!grid) return;
     const p = await session(); await p.goto(base + 'editor.html?app=grid'); await ready(p); const bad = [], only = process.env.CASE; let trips = 0;
@@ -195,4 +215,4 @@ let failed = 0;
 for (const [name, run] of Object.entries(tests)) { if (process.env.ONLY && !name.includes(process.env.ONLY)) continue; try { await run(); console.log('PASS', name); } catch (e) { failed++; for (const c of browser.contexts()) for (const q of c.pages()) await shot(q, 'failed').catch(() => {}); console.log('FAIL', name, '\n', e.stack?.split('\n').slice(0, 12).join('\n')); } }
 if (missing.length) { failed++; console.log('FAIL missing files', [...new Set(missing)]); }
 if (errors.length) { failed++; console.log('FAIL page errors', [...new Set(errors)].slice(0, 8)); }
-await browser.close(); server.close(); program?.kill(); process.exit(failed ? 1 : 0);
+await browser.close(); server.close(); program?.kill(); calc?.kill(); process.exit(failed ? 1 : 0);

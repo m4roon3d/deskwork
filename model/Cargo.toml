@@ -1,0 +1,26 @@
+# The data model behind Grid's "Data model" tab: GridCraft's DAX engine with one entry point the page can call.
+[package]
+name = "deskwork-model"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# scripts/build-model.sh puts GridCraft here, at the commit it names, with prepare.py's additions.
+gridcraft-dax = { path = "engine/crates/dax" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+wasm-bindgen = "=0.2.100"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]
+exclude = ["engine"]

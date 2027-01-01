@@ -19,6 +19,8 @@ for (const f of ['macros/run', 'macros/excel', 'macros/cells', 'macros/constants
 await mkdir(join(dist, 'licences')); await cp(join(root, 'node_modules/vba-interpreter/LICENSE'), join(dist, 'licences/vba-interpreter.txt'));
 const font = join(root, 'node_modules/@fontsource-variable/archivo');
 await mkdir(join(dist, 'fonts')); await cp(join(font, 'files/archivo-latin-standard-normal.woff2'), join(dist, 'fonts/archivo.woff2')); await cp(join(font, 'LICENSE'), join(dist, 'fonts/LICENSE'));
+// MODEL_DIR is the folder scripts/build-model.sh wrote; without it the tests' stand-in goes in.
+await cp(process.env.MODEL_DIR ?? join(root, 'tests/app/bridge/model'), join(dist, 'model'), { recursive: true });
 const engines = process.env.ENGINES ?? join(root, 'tests/app/mock-engines');
 await cp(engines, join(dist, 'engines'), { recursive: true });
 console.log(`Built ${values.suite} into dist/ with engines from ${engines}`);

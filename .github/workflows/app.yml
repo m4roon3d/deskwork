@@ -25,8 +25,26 @@ jobs:
           scripts/build-engines.sh ${{ matrix.app }} engines
       - uses: actions/upload-artifact@v4
         with: { name: 'engine-${{ matrix.app }}', path: 'engines/${{ matrix.app }}', retention-days: 1, include-hidden-files: true }
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: cache
+        uses: actions/cache@v4
+        with: { path: model-build, key: "model-${{ hashFiles('model/**', 'scripts/build-model.sh', 'tests/model/**') }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+          scripts/build-model.sh && node tests/model/run.mjs
+          cargo install wasm-bindgen-cli --version 0.2.100 --locked --quiet
+          scripts/build-model.sh "$PWD/model-build"
+      - uses: actions/upload-artifact@v4
+        with: { name: data-model, path: model-build, retention-days: 1 }
   test:
-    needs: engine
+    needs: [engine, model]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -39,10 +57,12 @@ jobs:
         with: { name: engine-draft, path: '${{ runner.temp }}/engines/draft' }
       - uses: actions/download-artifact@v4
         with: { name: engine-grid, path: '${{ runner.temp }}/engines/grid' }
-      - name: Build
-        run: ENGINES="$RUNNER_TEMP/engines" npm run build
-      - name: Test
-        run: ENGINES="$RUNNER_TEMP/engines" LIVE=1 npm test
+      - uses: actions/download-artifact@v4
+        with: { name: data-model, path: '${{ runner.temp }}/model' }
+      - name: Build and test
+        run: |
+          export ENGINES="$RUNNER_TEMP/engines" MODEL_DIR="$RUNNER_TEMP/model" LIVE=1
+          npm run build && npm test
       - name: Print screenshots
         if: always() && github.event_name != 'push'
         run: for f in work/shots/*.jpg; do echo "SHOT $(basename "$f" .jpg) $(base64 -w0 "$f")"; done
