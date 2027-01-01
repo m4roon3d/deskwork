@@ -1,4 +1,5 @@
 // Files this device has opened or saved. Everything stays in this browser's own storage.
+// Named before the app was called Deskwork. Changing it would lose everyone's recent files.
 const DB = 'mainstay-files', STORE = 'files', KEEP = 20, MAX_KEPT_BYTES = 60 << 20;
 export const TYPES = {
   draft: { ext: ['docx', 'docm', 'dotx', 'doc', 'odt', 'rtf', 'md', 'txt', 'html'], save: 'docx' },

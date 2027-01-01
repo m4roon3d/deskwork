@@ -1,6 +1,7 @@
 import { GeminiError, MODELS, ask, checkKey } from './gemini.js';
 import * as draft from './draft.js';
 import * as grid from './grid.js';
+// These keep their first names too, so a saved key carries over.
 const KEY = 'mainstay.gemini.key', MODEL = 'mainstay.gemini.model';
 const KEYS_PAGE = 'https://aistudio.google.com/apikey';
 const store = {
