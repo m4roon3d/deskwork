@@ -1,0 +1,12 @@
+work/
+node_modules/
+__pycache__/
+*.pyc
+
+# Real documents must never be committed: this repo is public.
+*.xlsx
+*.xlsm
+*.xlsb
+*.docx
+*.docm
+*.csv
