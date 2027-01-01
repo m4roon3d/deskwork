@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Stand-in editor</title><style>td{border:1px solid #ccc;padding:.3rem .7rem;font:15px sans-serif}</style><table id="t"></table>
+<script>
+// A tiny stand-in for the real editor, for working on the page around it. It is never published.
+let cells = {}, log = []; const post = (type, x = {}) => parent.postMessage({ type: 'gridcraft:' + type, ...x }, location.origin);
+const col = (n) => String.fromCharCode(64 + n), at = (r) => { const m = /([A-Z])(\d+)(?::([A-Z])(\d+))?$/.exec(r); const c = m[1].charCodeAt(0) - 64; return { c1: c, r1: +m[2], c2: m[3] ? m[3].charCodeAt(0) - 64 : c, r2: m[4] ? +m[4] : +m[2] }; };
+[['Lane', 'Loads', 'Cost'], ['North', '12', '4100'], ['South', '9', '2950'], ['East', '15', '5230']].forEach((r, i) => r.forEach((v, j) => { cells[col(j + 1) + (i + 1)] = v; }));
+const draw = () => { let h = ''; for (let r = 1; r <= 8; r++) { h += '<tr>'; for (let c = 1; c <= 6; c++) h += `<td>${(cells[col(c) + r] ?? '').replace(/</g, '&lt;')}</td>`; h += '</tr>'; } t.innerHTML = h + `<caption>${log.join(', ')}</caption>`; };
+window.gridcraft = { execute: async (c, p) => { if (c === 'range.setValues') { const a = at(p.range); p.values.forEach((r, i) => r.forEach((v, j) => { cells[col(a.c1 + j) + (a.r1 + i)] = v; })); } else log.push(c); draw(); post('dirty', { dirty: true }); return {}; },
+  request: async (m, p) => { if (m === 'document.inspect') return { activeSheet: 0, activeCell: 'A1', selection: 'A1:C4', sheets: [{ name: 'Lanes', usedRange: 'A1:C4', tables: [] }] }; if (m === 'sheet.read') { const a = at(p.range), out = []; for (let r = a.r1; r <= a.r2; r++) { const row = []; for (let c = a.c1; c <= a.c2; c++) row.push(cells[col(c) + r] ?? ''); out.push(row); } return out; } if (m === 'ui.key') { post('save', { name: 'Book1.xlsx', saveAs: false, export: false, bytes: new TextEncoder().encode(JSON.stringify(cells)).buffer }); post('dirty', { dirty: false }); } return {}; } };
+addEventListener('message', (e) => { if (e.data.type === 'gridcraft:open') { cells = JSON.parse(new TextDecoder().decode(e.data.bytes)); draw(); } });
+draw(); setTimeout(() => post('ready'), 100);
+</script>

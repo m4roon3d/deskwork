@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Stand-in editor</title><pre id="t" style="font:16px/1.6 serif;padding:3rem;white-space:pre-wrap"></pre>
+<script>
+// A tiny stand-in for the real editor, for working on the page around it. It is never published.
+let paras = ['The freight cost fell this quarter.', 'We has three carriers on the north lane.'], sel = null, track = false, ins = [];
+const pos = (p, off) => ({ story: 'body', path: [p], off }), draw = () => { t.textContent = paras.join('\n') + (track ? '\n\n[tracked: ' + ins.join(' | ') + ']' : ''); };
+const post = (type, x = {}) => parent.postMessage({ type: 'wordcraft:' + type, ...x }, location.origin);
+const run = { 'file.new': () => {}, 'ui.backstage': () => {}, 'review.trackChanges': (p) => { track = p.value; }, 'select.range': (p) => { sel = p; }, 'caret.docEnd': () => { sel = { anchor: pos(paras.length - 1, paras.at(-1).length), focus: pos(paras.length - 1, paras.at(-1).length) }; },
+  'select.text': (p) => { const i = paras.findIndex((x) => x.includes(p.text)); if (i < 0) throw new Error('not found'); const o = paras[i].indexOf(p.text); sel = { anchor: pos(i, o), focus: pos(i, o + p.text.length) }; },
+  'text.insert': (p) => { const { anchor: a, focus: b } = sel; const lines = p.text.split('\n'); const s = paras[a.path[0]].slice(0, a.off), e = paras[b.path[0]].slice(b.off); lines[0] = s + lines[0]; lines[lines.length - 1] += e; paras.splice(a.path[0], b.path[0] - a.path[0] + 1, ...lines); ins.push(p.text); },
+  'text.delete': () => run['text.insert']({ text: '' }), 'text.newParagraph': () => paras.push(''), 'para.normal': () => {}, 'edit.paste': (p) => { paras[paras.length - 1] += new DOMParser().parseFromString(p.html, 'text/html').body.textContent; }, 'review.newComment': (p) => ins.push('comment ' + p.text) };
+window.wordcraft = { execute: async (c, p) => { if (!run[c]) throw new Error('unknown ' + c); const r = run[c](p); draw(); if (!/^(file|ui|select)\./.test(c)) post('dirty', { dirty: true }); return r ?? {}; },
+  request: async (m) => { if (m === 'document.inspect') return { blocks: paras.map((text, index) => ({ index, text, type: 'paragraph' })), selection: sel }; if (m === 'ui.key') { const bytes = new TextEncoder().encode(paras.join('\n')).buffer; post('save', { name: 'Document.docx', saveAs: true, bytes }); post('dirty', { dirty: false }); } return {}; } };
+addEventListener('message', (e) => { if (e.data.type === 'wordcraft:open') { paras = new TextDecoder().decode(e.data.bytes).split('\n'); draw(); } });
+draw(); setTimeout(() => post('ready'), 100);
+</script>
