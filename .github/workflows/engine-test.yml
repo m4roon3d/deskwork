@@ -1,0 +1,60 @@
+name: Engine test
+# Compares the two candidate editor engines on made-up sample files. Publishes nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/engines/**', '.github/workflows/engine-test.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      W: ${{ github.workspace }}/work
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the sample files
+        run: |
+          mkdir -p "$W/samples"
+          pip install --quiet openpyxl==3.1.5 python-docx==1.2.0
+          pip download --quiet --no-binary :all: --no-deps xlsxwriter==3.3.8 -d "$W/xw"
+          tar xzf "$W"/xw/*.tar.gz -C "$W/xw"
+          python tests/engines/make_xlsx.py "$W/samples" "$W/xw/xlsxwriter-3.3.8/examples/vbaProject.bin"
+          python tests/engines/make_docx.py "$W/samples"
+          ls -l "$W/samples"
+      - name: ONLYOFFICE
+        continue-on-error: true
+        run: |
+          mkdir -p "$W/oo"
+          gh release view -R ONLYOFFICE/DocumentBuilder --json tagName -q '"ONLYOFFICE Document Builder " + .tagName' | tee "$W/oo.txt"
+          gh release download -R ONLYOFFICE/DocumentBuilder -p onlyoffice-documentbuilder-linux-x86_64.tar.xz -D "$W"
+          tar xJf "$W/onlyoffice-documentbuilder-linux-x86_64.tar.xz" -C "$W/oo"
+          tests/engines/run_onlyoffice.sh "$W/samples" "$W/out-onlyoffice" "$W/oo"
+      - name: WordCraft and GridCraft
+        continue-on-error: true
+        run: |
+          word=$(tests/engines/get_craft.sh wordcraft "$W/craft")
+          grid=$(tests/engines/get_craft.sh gridcraft "$W/craft")
+          tests/engines/run_crafts.sh "$W/samples" "$W/out-craft" "$word" "$grid"
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Engine test"; cat "$W/oo.txt" "$W/craft/versions.txt" 2>/dev/null | sed 's/^/- /'
+            python tests/engines/compare.py "$W/samples" "ONLYOFFICE=$W/out-onlyoffice" "WordCraft / GridCraft=$W/out-craft"
+            echo; echo "### Browser download size"; echo
+            for r in cryptpad/onlyoffice-editor cryptpad/onlyoffice-x2t-wasm storytold/wordcraft storytold/gridcraft; do
+              gh release view -R "$r" --json tagName,assets -q '.tagName as $t | .assets[] | select(.name | test("web.*zip$|^onlyoffice.*zip$|^x2t.zip$")) | "- '"$r"' \($t) \(.name): \(.size / 1048576 | floor) MB"' || true
+            done
+          } | tee "$W/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-test
+          path: |
+            work/report.md
+            work/samples
+            work/out-*
