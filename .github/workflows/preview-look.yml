@@ -14,20 +14,13 @@ jobs:
           cat > s.mjs <<'JS'
           import { chromium } from 'playwright-core';
           const b = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-          const open = async (url) => { const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); await p.goto('https://m4roon3d.github.io/deskwork/' + url); await p.waitForTimeout(12000); return p; };
-          const g = await open('gridcraft/?sample=sales');
-          console.log('INFO grid api', JSON.stringify(await g.evaluate(() => window.gridcraft ? Object.keys(window.gridcraft) : null)));
-          for (const [id, a] of [['cell.set', { cell: 'B20', input: 'Set from the page' }], ['cell.set', { cell: 'C20', input: '=SUM(C5:C10)' }]])
-            console.log('INFO grid', id, JSON.stringify(await g.evaluate(async ([id, a]) => { try { return await window.gridcraft.execute(id, a); } catch (e) { return 'ERR ' + e; } }, [id, a])).slice(0, 300));
-          console.log('INFO grid inspect', JSON.stringify(await g.evaluate(async () => { try { return await window.gridcraft.docInspect(); } catch (e) { return 'ERR ' + e; } })).slice(0, 900));
-          await g.waitForTimeout(1500); console.log('SHOT grid-ai ' + (await g.screenshot({ type: 'jpeg', quality: 60 })).toString('base64'));
-          const w = await open('wordcraft/');
-          console.log('INFO word api', JSON.stringify(await w.evaluate(() => window.wordcraft ? Object.keys(window.wordcraft) : null)));
-          for (const [id, a] of [['file.new', {}], ['review.trackChanges', { on: true }], ['text.insert', { text: 'Typed from the page.' }]])
-            console.log('INFO word', id, JSON.stringify(await w.evaluate(async ([id, a]) => { try { return await window.wordcraft.execute(id, a); } catch (e) { return 'ERR ' + e; } }, [id, a])).slice(0, 300));
-          console.log('INFO word inspect', JSON.stringify(await w.evaluate(async () => { try { return await window.wordcraft.docInspect(); } catch (e) { return 'ERR ' + e; } })).slice(0, 900));
-          console.log('INFO word track', JSON.stringify(await w.evaluate(async () => { try { const c = await window.wordcraft.commands(); return JSON.stringify(c).match(/"[a-z]+\.[A-Za-z]*[Tt]rack[A-Za-z]*"/g); } catch (e) { return 'ERR ' + e; } })));
-          await w.waitForTimeout(1500); console.log('SHOT word-ai ' + (await w.screenshot({ type: 'jpeg', quality: 60 })).toString('base64'));
+          for (const app of ['grid', 'draft']) for (const [n, o] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }]]) {
+            const c = await b.newContext(o), p = await c.newPage(); const bad = [];
+            p.on('pageerror', (e) => bad.push(String(e))); p.on('response', (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) bad.push(r.status() + ' ' + r.url()); });
+            await p.goto('https://m4roon3d.github.io/deskwork/'); const title = await p.title(); await p.locator('.hoist > *').nth(app === 'grid' ? 1 : 0).click();
+            await p.waitForSelector('#ask:not([disabled])', { timeout: 120000 }); await p.click('#ask'); await p.waitForSelector('#key');
+            console.log('INFO live', app, n, title, 'problems:', JSON.stringify(bad)); await c.close();
+          }
           await b.close();
           JS
           node s.mjs
