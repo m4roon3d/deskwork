@@ -5,6 +5,7 @@ import { mountPanel } from './ai/panel.js';
 import { macrosPanel } from './macros/panel.js';
 import { modelPanel } from './model/panel.js';
 import { queriesPanel } from './queries/panel.js';
+import { hasMacros } from './macros/project.js';
 import { mountTools } from './tools.js';
 import { mountTouch, wanted } from './touch.js';
 paintFlags();
@@ -69,10 +70,11 @@ async function chooseplace() {
 }
 $('save').onclick = () => engine.save().catch((err) => toast(err.message));
 mountPanel({ engine, app, root: $('panel'), toggle: $('ask') });
+let tools = null;
 /** Keeps people out of the sheet while a tool is changing it. */
 const cover = (text) => { $('cover').hidden = !text; $('cover').textContent = text ?? ''; $('frame').inert = !!text; $('save').disabled = !!text; };
 if (app === 'grid') { $('tool').hidden = false; /** Reads or stores something that belongs with this file but isn't in it. */
   const keep = (what, value) => { if (value === undefined) return kept[what]; kept = { ...kept, [what]: value }; if (file?.id) noteFile(file.id, kept).catch((e) => console.warn(e)); return value; };
-  const shared = { engine, file: () => file, save: () => $('save').click(), cover, keep }; mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared), queriesPanel(shared), modelPanel(shared)] }); }
+  const shared = { engine, file: () => file, save: () => $('save').click(), cover, keep }; tools = mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared), queriesPanel(shared), modelPanel(shared)] }); }
 title();
 window.deskwork = { engine }; // for the automated tests
