@@ -77,6 +77,8 @@ const tests = {
     assert.equal(await p.locator('.edits img, .edits [onclick]').count(), 0); await shot(p, 'draft-edits');
     await p.click('.edits + .row .primary'); await p.waitForSelector('.result'); assert.match(await p.textContent('.result'), /^2 changes made as tracked/);
     const d = await engine(p, 'inspect'); const text = JSON.stringify(d.blocks); assert.match(text, /have/); assert.match(text, /Next steps/); if (real) assert.match(text, /"(ins|del)"/);
+    const last = d.blocks.find((b) => b.text.includes('north lane')); assert.ok(!last.text.includes('Next steps'), 'new text must not join the paragraph above');
+    if (real) { assert.equal(last.style, 'Normal', 'the paragraph above must keep its style'); const h = d.blocks.find((b) => b.text === 'Next steps'); assert.match(String(h?.style), /Heading ?2/, JSON.stringify(d.blocks.map((b) => [b.style, b.text]))); }
     await p.waitForTimeout(800); await shot(p, 'draft-done');
     // A selection on its own is what gets sent.
     await engine(p, 'execute', 'select.text', { text: 'freight cost' }); reply = { reply: 'It is the cost of moving goods.', edits: [] };
@@ -89,6 +91,12 @@ const tests = {
       const p = await session({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }); await p.goto(`${base}editor.html?app=${app}`); await ready(p); await p.waitForTimeout(real ? 1500 : 100); await shot(p, `${app}-phone`);
       await addKey(p); await shot(p, `${app}-phone-panel`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.context().close();
     }
+  },
+  async 'offline after one visit'() {
+    const p = await session(); await p.goto(base);
+    await p.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+    await p.goto(base); for (const app of ['draft', 'grid']) { await p.goto(`${base}editor.html?app=${app}`); await ready(p); await p.waitForTimeout(real ? 4000 : 300); }
+    await p.context().setOffline(true); await p.goto(base); await p.waitForSelector('#none:not([hidden])'); await p.goto(base + 'editor.html?app=grid'); await ready(p); await p.goto(base + 'editor.html?app=draft'); await ready(p); await p.context().close();
   },
   async 'dark colours'() { const p = await session({ colorScheme: 'dark' }); await p.goto(base); await p.waitForSelector('#none:not([hidden])'); await shot(p, 'home-dark'); await p.context().close(); },
 };

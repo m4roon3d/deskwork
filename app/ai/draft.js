@@ -63,6 +63,8 @@ export function cleanHtml(html) {
     const t = c.tagName.toLowerCase();
     return TAGS.has(c.tagName) ? (t === 'br' ? '<br>' : `<${t}>${out(c)}</${t}>`) : out(c);
   }).join('');
+  // Attributes and unknown tags go before parsing, and again after it, so nothing active is ever built.
+  html = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '').replace(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi, (_, c, t) => (TAGS.has(t.toUpperCase()) ? `<${c}${t}>` : ''));
   return out(new DOMParser().parseFromString(html, 'text/html').body);
 }
 /** Drops edits that can't be made, and returns the rest with what to show for each. */
@@ -84,13 +86,21 @@ export function preview(edit, el) {
   else if (edit.kind === 'comment') { line('q', edit.find); line('p', edit.text); }
   else { line('del', edit.find); if (edit.text) line('ins', edit.text); }
 }
+/** Adds new paragraphs below the one at `at`, or at the end, without joining or restyling what is there. */
+async function insertAfter(engine, at, html) {
+  const paras = flat((await engine.inspect()).blocks), p = (at && paras.find((x) => same(x.path, at.path))) ?? paras.at(-1);
+  if (at && p) { const end = { ...at, path: p.path, off: Array.from(p.text).length }; await engine.execute('select.range', { anchor: end, focus: end }); }
+  else await engine.execute('caret.docEnd', {});
+  if (p?.text) { await engine.execute('text.newParagraph', {}); await engine.execute('para.normal', {}); }
+  await engine.execute('edit.paste', { html });
+}
 export async function apply(engine, edits, seen) {
   await engine.execute('review.trackChanges', { value: true });
   let done = 0; const failed = [];
   for (const e of edits) {
     try {
       if (e.kind === 'rewrite') { await engine.execute('select.range', seen.range); await engine.execute('text.insert', { text: e.text.replace(/\n{2,}/g, '\n').trim(), paragraphs: true }); }
-      else if (e.kind === 'insert') { if (seen.range) { await engine.execute('select.range', { anchor: seen.range.focus, focus: seen.range.focus }); } else await engine.execute('caret.docEnd', {}); await engine.execute('edit.paste', { html: e.html }); }
+      else if (e.kind === 'insert') await insertAfter(engine, seen.range?.focus, e.html);
       else {
         await engine.execute('select.text', { text: e.find });
         if (e.kind === 'comment') await engine.execute('review.newComment', { text: e.text });
