@@ -25,7 +25,13 @@ export class Engine extends EventTarget {
   inspect() { return this.request('document.inspect', {}); }
   /** The same as pressing Ctrl+S in the editor, so it goes through the editor's own save. */
   async save() {
+    // An open box in the editor swallows the key, so nothing would be saved and nobody would know.
+    const now = this.app === 'grid' ? await this.request('ui.inspect') : {};
+    if (now.message || now.dialog) throw new Error('Not saved. Close the box that\'s open in the workbook, then save again.');
+    let heard; const saved = new Promise((ok) => { heard = () => ok(true); this.addEventListener('save', heard, { once: true }); });
     this.frame.contentWindow.focus();
     await this.request('ui.key', this.app === 'draft' ? { key: 'S', command: true } : { key: 'S', cmd: true });
+    const late = new Promise((ok) => { setTimeout(ok, 8000); });
+    if (!await Promise.race([saved, late])) { this.removeEventListener('save', heard); throw new Error('Not saved yet. If a box is open in the editor, close it and save again.'); }
   }
 }
