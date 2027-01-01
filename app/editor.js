@@ -29,7 +29,7 @@ engine.addEventListener('ready', async () => {
   const id = q.get('id');
   file = id ? await getFile(id).catch(() => null) : null;
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
-  kept = patchFrom(file?.kept); unsaved = Object.keys(kept).length > 0; if (inside) await inside.open(file); await engine.start(file);
+  kept = patchFrom(file?.kept); unsaved = Object.keys(kept).length > 0; if (inside) await inside.open(file); await engine.start(file); inside?.opened();
   title(); state(unsaved ? undefined : ''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
   if (tools && file?.bytes && hasMacros(file.bytes)) toast('This workbook has macros. They only run if you start them.', 'Show macros', () => tools.show('Macros'));
   if (wanted()) mountTouch({ engine, app, frame: $('frame'), root: $('touch'), say: toast });

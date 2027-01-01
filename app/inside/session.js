@@ -15,15 +15,21 @@ export function patchFrom(kept = {}) {
 export class Inside {
   constructor(engine) { this.engine = engine; this.now = { ...NOTHING }; this.main = undefined; this.plain = false; }
   async open(file) {
-    this.named = !!file; const before = await this.books(); if (!file) { this.main = before?.find((b) => b.active)?.doc; return; }
+    this.name = file?.name; if (!file) return;
     this.now = await readInside(file.bytes.slice(0)).catch((e) => { console.error(e); return { ...NOTHING, broken: true }; });
-    this.waitFor(new Set(before?.map((b) => b.doc)));
   }
   /** Which workbook the editor is showing. Null when the editor can't say. */
   async books() { try { const [r] = await this.engine.request('deskwork.batch', { requests: [{ command: 'window.list', params: {} }] }); return Array.isArray(r.ok) ? r.ok : r.ok?.windows ?? null; } catch { return null; } }
-  async waitFor(before) { for (let i = 0; this.main === undefined; i++) { const now = await this.books(); if (!now) return; const mine = now.find((b) => b.active && !before.has(b.doc)); if (mine) { this.main = mine.doc; return; } await new Promise((ok) => { setTimeout(ok, i < 50 ? 100 : 1000); }); } }
+  /** Called once the editor has been given the file. It opens it a little later, next to or instead of a blank "Book1". */
+  async opened() {
+    for (let i = 0; this.main === undefined && i < 300; i++) { const now = await this.books(); if (now) this.find(now); if (this.main === undefined) await new Promise((ok) => { setTimeout(ok, i < 50 ? 100 : 1000); }); }
+  }
+  find(now) {
+    if (!this.name) { this.main = now.find((b) => b.active)?.doc; return; }
+    const stem = (t) => t.replace(/\.[^.]+$/, '').replace(/ \(imported\)$/, ''), named = now.filter((b) => /\.\w+$/.test(b.title)), mine = named.find((b) => stem(b.title) === stem(this.name)) ?? (named.length === 1 ? named[0] : null); this.main = mine?.doc;
+  }
   /** Whether the editor is showing some other workbook, opened from its own File menu. Saving that one must not replace this file. */
-  async elsewhere() { const now = await this.books(); return !!now && now.find((b) => b.active)?.doc !== this.main && (this.main !== undefined || this.named); }
+  async elsewhere() { const now = await this.books(); if (!now) return false; if (this.main === undefined) this.find(now); return now.find((b) => b.active)?.doc !== this.main; }
   modules(patch) { return modulesWith(this.now, patch.macros); }
 
   /** That other workbook as a file. Only the editor knows its macros, so it is asked for them. */
