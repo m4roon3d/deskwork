@@ -1,0 +1,24 @@
+// Talks to an editor running in a frame on this page: its file messages and its command interface.
+const IDS = { draft: 'wordcraft', grid: 'gridcraft' };
+export class Engine extends EventTarget {
+  constructor(frame, app) {
+    super();
+    this.frame = frame; this.app = app; this.id = IDS[app];
+    addEventListener('message', (e) => {
+      if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+      const type = typeof e.data?.type === 'string' && e.data.type.startsWith(this.id + ':') ? e.data.type.slice(this.id.length + 1) : null;
+      if (type) this.dispatchEvent(new CustomEvent(type, { detail: e.data }));
+    });
+    frame.src = `engines/${app}/index.html?host=parent${app === 'grid' ? '&chrome=notitlebar' : ''}`;
+  }
+  get api() { const a = this.frame.contentWindow?.[this.id]; if (!a) throw new Error('The editor is still loading.'); return a; }
+  open(name, bytes) { const copy = bytes.slice(0); this.frame.contentWindow.postMessage({ type: `${this.id}:open`, name, bytes: copy }, location.origin, [copy]); }
+  execute(command, params = {}) { return this.api.execute(command, params); }
+  request(method, params = {}) { return this.api.request(method, params); }
+  inspect() { return this.request('document.inspect', {}); }
+  /** The same as pressing Ctrl+S in the editor, so it goes through the editor's own save. */
+  async save() {
+    this.frame.contentWindow.focus();
+    await this.request('ui.key', this.app === 'draft' ? { key: 'S', command: true } : { key: 'S', cmd: true });
+  }
+}

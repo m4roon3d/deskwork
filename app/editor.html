@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com; style-src 'self'; img-src 'self' data: blob:; frame-src 'self'">
+<meta name="referrer" content="same-origin">
+<title>{{suite}}</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="editor.js"></script>
+</head>
+<body class="editor" data-draft="{{draft}}" data-grid="{{grid}}">
+<header>
+  <a class="mark" href="./" aria-label="{{suite}} home" data-flag="suite"></a>
+  <h1 id="name"></h1>
+  <span id="state" role="status"></span>
+  <button type="button" id="save" disabled>Save</button>
+  <button type="button" id="ask" class="primary" aria-expanded="false" aria-controls="panel" disabled>Ask Gemini</button>
+</header>
+<main>
+  <div class="stage">
+    <iframe id="frame" title="Editor" allow="clipboard-read; clipboard-write; fullscreen; local-fonts"></iframe>
+    <p id="loading">Loading the editor. The first time takes longest.</p>
+  </div>
+  <aside id="panel" aria-label="Gemini" hidden></aside>
+</main>
+<div id="toast" role="alert" hidden><span id="toast-text"></span><button type="button" id="toast-action"></button><button type="button" id="toast-close" aria-label="Dismiss">Close</button></div>
+</body>
+</html>
