@@ -84,7 +84,9 @@ const tests = {
     await engine(p, 'execute', 'select.text', { text: 'freight cost' }); reply = { reply: 'It is the cost of moving goods.', edits: [] };
     await p.click('.scope button'); await p.fill('#panel textarea', 'What is this?'); await p.keyboard.press('Enter'); await p.locator('.gemini').nth(1).waitFor();
     assert.match(lastText(), /<document>\nfreight cost\n<\/document>/); assert.ok(!lastText().includes('carriers'));
-    await p.click('#save'); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(500); await shot(p, 'draft-saved'); await p.context().close();
+    await p.click('#save'); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(500); await shot(p, 'draft-saved');
+    await p.goto(base).catch(() => {}); await p.click('#recent li a'); await ready(p); await p.waitForTimeout(1500);
+    const again = JSON.stringify((await engine(p, 'inspect')).blocks); assert.match(again, /north lane/); assert.match(again, /Next steps/); await shot(p, 'draft-reopened'); await p.context().close();
   },
   async 'on a phone'() {
     for (const app of ['grid', 'draft']) {
