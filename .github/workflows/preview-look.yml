@@ -1,0 +1,34 @@
+name: Preview look
+# Opens the published preview in Chrome at computer and phone size and prints small screenshots to the log.
+on:
+  workflow_dispatch:
+  push: { branches: [preview-look] }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          npm init -y >/dev/null; npm i playwright-core@1.49.1 >/dev/null 2>&1
+          cat > s.mjs <<'JS'
+          import { chromium } from 'playwright-core';
+          const b = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+          for (const [n, url, o] of [
+            ['grid-desktop', 'gridcraft/?sample=sales', { viewport: { width: 1280, height: 800 } }],
+            ['word-desktop', 'wordcraft/', { viewport: { width: 1280, height: 800 } }],
+            ['grid-phone', 'gridcraft/?sample=sales', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }],
+            ['word-phone', 'wordcraft/', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+            const c = await b.newContext(o), p = await c.newPage(); let bytes = 0;
+            p.on('response', async r => { bytes += +(r.headers()['content-length'] || 0); });
+            const t = Date.now(); await p.goto('https://m4roon3d.github.io/deskwork/' + url);
+            await p.waitForFunction(() => { const e = document.querySelector('[id$=_loading]'); return !e || getComputedStyle(e).display === 'none' || /fail/i.test(e.innerText); }, null, { timeout: 90000 }).catch(() => console.log('timeout'));
+            const ready = Date.now() - t; await p.waitForTimeout(6000);
+            const msg = await p.evaluate(() => document.body.innerText.trim().slice(0, 200));
+            const s = await p.screenshot({ type: 'jpeg', quality: 60 });
+            console.log(`INFO ${n} ready ${ready}ms download ${(bytes / 1048576).toFixed(1)}MB text=${JSON.stringify(msg)}`);
+            console.log(`SHOT ${n} ${s.toString('base64')}`); await c.close();
+          }
+          await b.close();
+          JS
+          node s.mjs
