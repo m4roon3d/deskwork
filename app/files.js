@@ -28,7 +28,7 @@ export async function listFiles() {
   const all = await tx('readonly', (s) => s.getAll());
   return all.sort((a, b) => b.at - a.at);
 }
-/** `kept` holds what people added to a file here that the file itself can't hold yet, such as queries they wrote. */
+/** `kept` holds macros, queries and a data model that were changed here and aren't saved in the file yet. */
 export async function putFile({ id = crypto.randomUUID(), name, app, bytes, handle = null, kept = {} }) {
   if (bytes.byteLength > MAX_KEPT_BYTES) bytes = null;
   const rec = { id, name, app, bytes, handle, kept, at: Date.now() };
@@ -36,7 +36,8 @@ export async function putFile({ id = crypto.randomUUID(), name, app, bytes, hand
   for (const old of (await listFiles()).slice(KEEP)) await removeFile(old.id);
   return rec;
 }
-export const noteFile = async (id, kept) => { const rec = await getFile(id); if (rec) await tx('readwrite', (s) => s.put({ ...rec, kept })); };
+/** In one step, so it can't put back an older copy of a file that is being saved at the same time. */
+export const noteFile = (id, kept) => tx('readwrite', (s) => { const q = s.get(id); q.onsuccess = () => { if (q.result) s.put({ ...q.result, kept }); }; });
 
 const ACCEPT = Object.values(TYPES).flatMap((t) => t.ext.map((e) => '.' + e));
 /** Asks for a file. Returns { name, bytes, handle } or null when cancelled. */

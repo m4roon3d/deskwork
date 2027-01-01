@@ -5,17 +5,20 @@ import { load, readSource, sources } from './sheet.js';
 const quote = (s) => `"${s.replace(/"/g, '""')}"`, id = (s) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(s) ? s : `#${quote(s)}`);
 const CSV = (name, by) => `let\n    Source = Csv.Document(File.Contents(${quote(name)}), [Delimiter = ${by === '\t' ? '"#(tab)"' : quote(by)}, Encoding = 65001]),\n    Headers = Table.PromoteHeaders(Source)\nin\n    Headers\n`, BOOK = (name) => `let\n    Source = Excel.Workbook(File.Contents(${quote(name)}), null, true),\n    Sheet = Source{0}[Data],\n    Headers = Table.PromoteHeaders(Sheet)\nin\n    Headers\n`, TABLE = (name) => `let\n    Source = Excel.CurrentWorkbook(){[Name = ${quote(name)}]}[Content]\nin\n    Source\n`, JSON_ = (name) => `let\n    Source = Json.Document(File.Contents(${quote(name)}))\nin\n    Source\n`;
 
-export function queriesPanel({ engine, file, cover, keep }) {
+export function queriesPanel({ engine, inside, file, cover, keep }) {
   const root = el('div', { className: 'pad' }), chosen = new Map();
-  let queries = null, seen, worker = null, busy = false;
-  const members = () => queries.map((q) => ({ name: q.name, source: q.source })), remember = () => keep('queries', queries.filter((q) => q.edited || q.table !== q.filled).map(({ name, source, table, edited }) => ({ name, source, table, edited })));
+  let queries = null, seen, worker = null, busy = false, gone = [], renamed = {};
+  const members = () => queries.map((q) => ({ name: q.name, source: q.source })), remember = () => { keep('queries', { set: queries.filter((q) => q.edited).map(({ name, source }) => ({ name, source })), gone, renamed }); keep('tables', Object.fromEntries(queries.filter((q) => q.table && q.table !== q.filled).map((q) => [q.name, q.table]))); };
 
   async function open() {
     if (busy) return; const f = file(); if (queries && seen === f?.id) return home();
-    fill(root, el('p', { className: 'soft', textContent: 'Looking for queries' })); const before = queries && seen === undefined ? queries.filter((q) => q.edited) : []; seen = f?.id; let found = [], broken = false;
+    fill(root, el('p', { className: 'soft', textContent: 'Looking for queries' })); seen = f?.id; let found = [], broken = false;
     try { found = f?.bytes && /\.(xlsx|xlsm|xltx|xlsb)$/i.test(f.name) ? await readQueries(f.bytes.slice(0)) : []; } catch (e) { console.error(e); broken = true; }
-    queries = found.map((q) => ({ ...q, filled: q.table }));
-    for (const q of [...(keep('queries') ?? []), ...before]) { const have = queries.find((x) => x.name === q.name); if (have) Object.assign(have, q); else queries.push({ ...q }); }
+    // What the file holds, then what was changed here since.
+    const patch = keep('queries') ?? { set: [] }, tables = { ...inside.now.own.tables, ...keep('tables') }; gone = patch.gone ?? []; renamed = patch.renamed ?? {};
+    queries = found.filter((q) => !gone.includes(q.name)).map((q) => { const now = renamed[q.name] ?? q.name; return { ...q, name: now, filled: q.table }; });
+    for (const q of patch.set) { const have = queries.find((x) => x.name === q.name); if (have) Object.assign(have, q, { edited: true }); else queries.push({ ...q, edited: true }); }
+    for (const q of queries) q.table = tables[q.name] ?? q.table ?? null;
     home(broken);
   }
   /** Runs one query. Files it reads are asked for here, because a browser only opens files people choose. */
@@ -67,11 +70,11 @@ export function queriesPanel({ engine, file, cover, keep }) {
   const unused = (base) => { let n = base, i = 2; while (queries.some((q) => q.name.toLowerCase() === n.toLowerCase())) n = `${base.replace(/\d+$/, '')}${i++}`; return n; };
 
   function edit(q) {
-    const box = el('textarea', { className: 'code', rows: 12, spellcheck: false, value: q.source, oninput: () => { q.source = box.value; q.edited = true; stale.hidden = false; } }); box.setAttribute('aria-label', 'Query code'); box.autocapitalize = 'off';
+    const box = el('textarea', { className: 'code', rows: 12, spellcheck: false, value: q.source, oninput: () => { q.source = box.value; q.edited = true; stale.hidden = false; remember(); } }); box.setAttribute('aria-label', 'Query code'); box.autocapitalize = 'off';
     const note = el('div', { role: 'status' }), table = el('div', { className: 'preview', tabIndex: 0 }), stepsBox = el('select', { id: 'step', onchange: () => look(stepsBox.value) }), pickStep = el('div', { className: 'row wrap', hidden: true }, el('label', { htmlFor: 'step', textContent: 'Show step' }), stepsBox), stale = el('p', { className: 'soft', hidden: true, textContent: 'The code has changed since this preview.' });
-    const name = el('input', { type: 'text', id: 'q-name', value: q.name, onchange: () => { const to = name.value.trim(); if (to && to !== q.name && !queries.some((x) => x !== q && x.name === to)) { const from = q.name; for (const x of queries) if (x !== q) { const next = x.source.replaceAll(id(from), id(to)); if (next !== x.source) { x.source = next; x.edited = true; } } q.name = to; q.edited = true; remember(); } else name.value = q.name; } });
+    const name = el('input', { type: 'text', id: 'q-name', value: q.name, onchange: () => { const to = name.value.trim(); if (to && to !== q.name && !queries.some((x) => x !== q && x.name === to)) { const from = q.name; for (const x of queries) if (x !== q) { const next = x.source.replaceAll(id(from), id(to)); if (next !== x.source) { x.source = next; x.edited = true; } } const first = Object.keys(renamed).find((k) => renamed[k] === from) ?? (q.filled !== undefined ? from : null); if (first) renamed = { ...renamed, [first]: to }; q.name = to; q.edited = true; remember(); } else name.value = q.name; } });
     async function look(step) {
-      if (busy) return; busy = true; stale.hidden = true; remember(); note.replaceChildren(el('p', { className: 'working', textContent: 'Working' }), el('button', { type: 'button', className: 'quiet', textContent: 'Stop', onclick: () => worker?.stop() }));
+      if (busy) return; busy = true; stale.hidden = true; note.replaceChildren(el('p', { className: 'working', textContent: 'Working' }), el('button', { type: 'button', className: 'quiet', textContent: 'Stop', onclick: () => worker?.stop() }));
       try {
         const r = await work({ name: q.name, source: q.source, step, preview: true }, note), names = r.steps; note.replaceChildren(el('p', { className: 'soft', textContent: `${r.total.toLocaleString()} ${r.total === 1 ? 'row' : 'rows'}, ${r.headers.length} ${r.headers.length === 1 ? 'column' : 'columns'}${r.total > r.rows.length ? `. Showing the first ${r.rows.length}.` : ''}` }));
         pickStep.hidden = names.length < 2; stepsBox.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n, selected: n === (step ?? names.at(-1)) })));
@@ -81,9 +84,11 @@ export function queriesPanel({ engine, file, cover, keep }) {
     }
     q.said = note;
     fill(root, back(), el('label', { htmlFor: 'q-name', textContent: 'Query name' }), name, pickStep, table, stale, note, el('div', { className: 'row wrap' }, el('button', { type: 'button', textContent: 'Update preview', onclick: () => look() }), el('button', { type: 'button', className: 'primary', textContent: q.table ? 'Refresh the sheet' : 'Load to a sheet', onclick: (e) => refresh([q], () => { e.target.textContent = 'Refresh the sheet'; }) })),
-      el('h3', { textContent: 'Code' }), box, el('p', { className: 'soft', textContent: 'Changes to queries are kept in this browser with this file. They aren\'t saved inside the workbook yet.' }),
-      q.edited ? el('button', { type: 'button', className: 'quiet', textContent: 'Delete this query', onclick: () => { queries = queries.filter((x) => x !== q); remember(); home(); } }) : null);
+      el('h3', { textContent: 'Code' }), box, el('p', { className: 'soft', textContent: 'Your changes are saved in the workbook when you press Save. Excel lists its queries under Data, Queries & Connections.' }),
+      el('button', { type: 'button', className: 'quiet', textContent: 'Delete this query', onclick: () => { queries = queries.filter((x) => x !== q); const first = Object.keys(renamed).find((k) => renamed[k] === q.name); if (first) { const { [first]: _, ...rest } = renamed; renamed = rest; gone = [...gone, first]; } else if (q.filled !== undefined) gone = [...gone, q.name]; remember(); home(); } }));
     look();
   }
-  return { label: 'Queries', root, open, get busy() { return busy; } };
+  /** The file holds the changes now, apart from any query that still has a mistake in it. */
+  const saved = () => { if (!queries) return; const left = keep('queries')?.set ?? []; gone = []; renamed = keep('queries')?.renamed ?? {}; seen = file()?.id; for (const q of queries) { q.edited = left.some((x) => x.name === q.name); if (!q.edited) q.filled ??= null; } };
+  return { label: 'Queries', root, open, saved, get busy() { return busy; } };
 }

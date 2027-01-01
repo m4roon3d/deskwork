@@ -7,13 +7,13 @@ export function openZip(buffer) {
   const entries = new Map(), text = new TextDecoder();
   for (let n = view.getUint16(end + 10, true), p = view.getUint32(end + 16, true); n > 0 && p + 46 <= bytes.length && view.getUint32(p, true) === 0x02014b50; n--) {
     const [nameLen, extraLen, noteLen] = [28, 30, 32].map((o) => view.getUint16(p + o, true));
-    entries.set(text.decode(bytes.subarray(p + 46, p + 46 + nameLen)), { method: view.getUint16(p + 10, true), size: view.getUint32(p + 20, true), full: view.getUint32(p + 24, true), at: view.getUint32(p + 42, true) });
+    entries.set(text.decode(bytes.subarray(p + 46, p + 46 + nameLen)), { method: view.getUint16(p + 10, true), crc: view.getUint32(p + 16, true), size: view.getUint32(p + 20, true), full: view.getUint32(p + 24, true), at: view.getUint32(p + 42, true) });
     p += 46 + nameLen + extraLen + noteLen;
   }
   /** One file's bytes, or null. `limit` stops early, for when only the start is needed. */
   async function get(name, limit = 256 << 20) {
     const e = entries.get(name); if (!e) return null;
-    const start = e.at + 30 + view.getUint16(e.at + 26, true) + view.getUint16(e.at + 28, true), raw = bytes.subarray(start, start + e.size);
+    const { raw } = copy(name);
     if (e.method === 0) return raw.slice(0, limit);
     if (e.method !== 8) throw new Error('This file is compressed in a way this browser can\'t read.');
     const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
@@ -22,5 +22,8 @@ export function openZip(buffer) {
     const out = new Uint8Array(size); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
     return out;
   }
-  return { names: [...entries.keys()], get, text: async (name, limit) => { const b = await get(name, limit); return b && new TextDecoder().decode(b); } };
+  const start = (e) => e.at + 30 + view.getUint16(e.at + 26, true) + view.getUint16(e.at + 28, true);
+  /** A file as it is stored, for copying into another zip. */
+  const copy = (name) => { const e = entries.get(name); return { name, method: e.method, crc: e.crc, full: e.full, raw: bytes.subarray(start(e), start(e) + e.size) }; };
+  return { names: [...entries.keys()], get, raw: copy, text: async (name, limit) => { const b = await get(name, limit); return b && new TextDecoder().decode(b); } };
 }

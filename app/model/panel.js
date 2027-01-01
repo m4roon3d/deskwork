@@ -6,7 +6,7 @@ const EMPTY = { tables: [], relationships: [], measures: [], pivots: [] };
 const select = (label, options, props = {}) => { const s = el('select', props, ...options.map(([value, text]) => el('option', { value, textContent: text ?? value }))); s.setAttribute('aria-label', label); return s; };
 const shownNumber = (v, kind) => (v === null || v === undefined ? 'blank' : kind === 'date' ? new Date((v - 25569) * 864e5).toLocaleDateString(undefined, { timeZone: 'UTC' }) : typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(v));
 
-export function modelPanel({ engine, file, cover, keep }) {
+export function modelPanel({ engine, inside, file, cover, keep }) {
   const root = el('div', { className: 'pad' }), data = new Map();
   let plan = null, seen, worker = null, n = 0, waiting = new Map(), busy = false, totals = new Map(), problems = [], inExcel = null, notice = null;
   const save = () => keep('model', { ...plan, tables: plan.tables.map(({ name, from }) => ({ name, from })) });
@@ -18,7 +18,7 @@ export function modelPanel({ engine, file, cover, keep }) {
 
   async function open() {
     if (busy) return; const f = file(); if (plan && seen === f?.id) return refreshHome();
-    fill(root, el('p', { className: 'soft', textContent: 'Opening the data model' })); plan = plan && seen === undefined ? plan : { ...EMPTY, ...structuredClone(keep('model') ?? {}) }; seen = f?.id; data.clear();
+    fill(root, el('p', { className: 'soft', textContent: 'Opening the data model' })); plan = plan && seen === undefined ? plan : { ...EMPTY, ...structuredClone(keep('model') ?? inside.now.own.model ?? {}) }; seen = f?.id; data.clear();
     inExcel = f?.bytes && /\.xls[xmb]$/i.test(f.name) ? await excelModel(f.bytes.slice(0)).catch(() => null) : null;
     if (plan.tables.some((t) => t.from === 'excel') && inExcel) await openExcel(true).catch((e) => { notice = e.message; });
     await refreshHome();
@@ -55,7 +55,7 @@ export function modelPanel({ engine, file, cover, keep }) {
       good.length ? block('Measures', quiet('Add', () => editMeasure()), plan.measures.length ? el('ul', { className: 'plain' }, ...plan.measures.map((m) => { const t = totals.get(m.name); return line(m.name, t?.error ? ` ${t.error}` : t ? ` ${shownNumber(t.value, t.kind)}` : null, quiet('Edit', () => editMeasure(m))); })) : el('p', { className: 'soft', textContent: 'A measure is a total you define once, such as Revenue = SUMX(Sales, Sales[Qty] * RELATED(Products[Price])).' })) : null,
       good.length ? block('PivotTables', null, plan.pivots.length ? el('ul', { className: 'plain' }, ...plan.pivots.map((p) => line(p.name, p.table ? ` On a sheet as ${p.table}` : ' Not on a sheet', quiet('Open', () => editPivot(p)), p.table ? el('button', { type: 'button', textContent: 'Refresh', onclick: () => go(`Refreshing ${p.name}`, async () => { await sync(); await place(p); }) }) : null))) : null,
         el('button', { type: 'button', className: 'primary', textContent: 'New PivotTable', onclick: () => { const p = { name: unused('Pivot 1', plan.pivots), rows: [], columns: [], values: [], filters: [] }; plan.pivots.push(p); editPivot(p); } })) : null,
-      plan.tables.length ? el('button', { type: 'button', textContent: 'Read the sheets again', onclick: refreshHome }) : null, plan.tables.length ? el('p', { className: 'soft', textContent: 'The model is kept in this browser with this file. It isn\'t saved inside the workbook yet.' }) : null);
+      plan.tables.length ? el('button', { type: 'button', textContent: 'Read the sheets again', onclick: refreshHome }) : null, plan.tables.length ? el('p', { className: 'soft', textContent: 'The model is saved in the workbook when you press Save, and opens again here. Excel doesn\'t show it, but keeps it.' }) : null);
   }
   const unused = (base, list) => { let name = base, i = 2; while (list.some((x) => x.name.toLowerCase() === name.toLowerCase())) name = `${base.replace(/ ?\d+$/, '')} ${i++}`; return name; };
 
@@ -106,5 +106,6 @@ export function modelPanel({ engine, file, cover, keep }) {
     fill(root, back(), notice ? el('p', { className: 'problem', textContent: notice }) : null, el('label', { htmlFor: 'p-name', textContent: 'PivotTable name' }), name, zone('Rows', 'rows'), zone('Columns', 'columns'), values, filters, view, note, el('div', { className: 'row wrap' }, el('button', { type: 'button', className: 'primary', textContent: p.table ? 'Refresh the sheet' : 'Put on a sheet', disabled: !p.values.length, onclick: async (e) => { const b = e.target; if (busy) return; busy = true; try { const r = await place(p); note.replaceChildren(el('p', { className: 'result', textContent: `${p.name} is on ${r.sheet}.` })); b.textContent = 'Refresh the sheet'; } catch (err) { note.replaceChildren(el('p', { className: 'problem', role: 'alert', textContent: err.message })); } busy = false; cover(null); } }), quiet('Delete', () => { plan.pivots = plan.pivots.filter((x) => x !== p); save(); home(); })));
     look();
   }
-  return { label: 'Data model', root, open, get busy() { return busy; } };
+  const saved = () => { seen = file()?.id; };
+  return { label: 'Data model', root, open, saved, get busy() { return busy; } };
 }

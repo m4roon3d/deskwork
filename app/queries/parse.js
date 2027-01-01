@@ -108,6 +108,6 @@ export function parse(src, { section = false } = {}) {
   if (!section) { const e = expression(); if (now().k !== 'end') stop(`"${src.slice(now().from, now().to).slice(0, 30)}" isn't expected here. A comma may be missing on the line before.`); return e; }
   if (is('[')) { let d = 0; do { if (is('[')) d++; if (is(']')) d--; i++; } while (d); }
   eat('section'); if (now().k === 'id') i++; eat(';'); const members = [];
-  while (now().k !== 'end') { if (is('[')) { let d = 0; do { if (is('[')) d++; if (is(']')) d--; i++; } while (d); } skip('shared'); const n = name(); eat('='); const from = now().from, e = expression(); members.push({ name: n, expr: e, source: src.slice(from, toks[i - 1].to) }); eat(';'); }
+  while (now().k !== 'end') { const start = now().from; if (is('[')) { let d = 0; do { if (is('[')) d++; if (is(']')) d--; i++; } while (d); } skip('shared'); const word = now().from, n = name(), wordEnd = toks[i - 1].to; eat('='); const from = now().from, e = expression(); const to = toks[i - 1].to; eat(';'); members.push({ name: n, expr: e, source: src.slice(from, to), at: { start, word, wordEnd, from, to, end: toks[i - 1].to } }); }
   return { members };
 }
