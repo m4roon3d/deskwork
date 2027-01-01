@@ -88,7 +88,8 @@ const tests = {
     if (grid) assert.ok(Math.abs(Number([].concat(d.rows ?? d.values ?? d)[1][0]) - 4100 / 12) < 1e-9, JSON.stringify(d));
     await p.waitForTimeout(800); await shot(p, 'grid-done');
     status = 429; await p.fill('#panel textarea', 'again'); await p.keyboard.press('Enter'); await p.waitForSelector('.log .problem'); assert.match(await p.textContent('.log .problem'), /free limit/); status = 200;
-    await p.click('#save'); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(500);
+    await engine(p, 'request', 'ui.dialog', { name: 'formatCells' }); await p.click('#save'); await p.locator('#toast', { hasText: 'Not saved. Close the box' }).waitFor(); await engine(p, 'request', 'ui.dialog.cancel'); await p.waitForTimeout(300);
+    await p.click('#save'); await p.locator('#toast', { hasText: /downloaded|Choose where/ }).waitFor(); await p.waitForTimeout(500);
     await p.goto(base).catch(() => {}); await p.waitForSelector('#recent li'); await shot(p, 'home-recent');
     await p.click('#recent li a'); await ready(p); await p.waitForTimeout(1500);
     const again = await engine(p, 'request', 'sheet.read', { range: 'A1:A4', formatted: true }); assert.match(JSON.stringify(again), /South/); await p.context().close();

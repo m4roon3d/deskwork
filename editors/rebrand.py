@@ -123,6 +123,8 @@ else:
 '''))
     # Macros do run here, from the Tools panel, so the editor mustn't say that they can't.
     edit('crates/xlsx/src/read.rs', ('                cx.warn("macros (VBA project) were kept but not executed");\n', ''))
+    # Something kept as it was goes in the yellow bar. Only something lost is worth a box that stops work.
+    edit('crates/engine/src/cmd/file.rs', ('filter(|w| *w != crate::io::DECRYPTED_NOTICE)', 'filter(|w| *w != crate::io::DECRYPTED_NOTICE && !w.contains("kept for saving as it is"))'))
     edit('crates/ui-egui/src/tabs.rs', ('"Macros preserved (not executed)").font(theme::ui_font(12.5)).color(t.danger)', '"Has macros").font(theme::ui_font(12.5)).color(t.text_dim)'))
     # Two requests our panels use: many commands in one frame, and one undo step for everything a macro does.
     edit('crates/ui-egui/src/control.rs', ('        "engine.journal" => ok(', (here / 'grid-requests.rs').read_text() + '        "engine.journal" => ok('))
