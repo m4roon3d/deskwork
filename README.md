@@ -8,6 +8,7 @@ Documents (Draft) and spreadsheets (Grid) in the browser, with an optional Gemin
 - **Macros** are read from the workbook by `app/macros/project.js` and run in a worker by [vba-interpreter](https://github.com/ChristopherVR/vba-interpreter). `app/macros/excel.js` is the Excel object model they see, and `tests/macros/cases.mjs` is what it's known to handle.
 - **Queries** (Power Query's M language) are read from the workbook by `app/queries/mashup.js` and run in a worker. `evaluate.js` is the language, `library.js` its functions, and `tests/queries/cases.mjs` is what's known to work. Databases and web addresses can't be reached from a browser page.
 - **The data model** is `model/`: GridCraft's DAX engine with the functions in `model/extra.rs` added by `model/prepare.py`, built by `scripts/build-model.sh`. `tests/model/run.mjs` checks its answers against ones worked out separately.
+- **Saving** macros, queries and the model inside the workbook is `app/inside/`, which adds them to the file Grid's engine writes. Macros go into `vbaProject.bin` as source code only, queries where Power Query keeps them, and the model in a custom XML part that Excel keeps but doesn't show. `tests/inside/run.mjs` checks them.
 
 ## Work on it
 

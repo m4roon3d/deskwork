@@ -9,5 +9,5 @@ export function mountTools({ root, toggle, tools }) {
   const bar = el('div', { role: 'tablist', className: 'tabs', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const i = (tools.indexOf(now) + d + tools.length) % tools.length; pick(tools[i]); tabs[i].focus(); } } }, ...tabs); bar.setAttribute('aria-label', 'Tools');
   const show = (label) => { now = tools.find((t) => t.label === label) ?? now; me.show(true); };
   root.append(el('div', { className: 'panel-head' }, bar, el('button', { type: 'button', className: 'quiet', textContent: 'Close', onclick: () => me.show(false) })), body);
-  return { show };
+  return { show, saved() { for (const t of tools) t.saved?.(); } };
 }
