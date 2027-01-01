@@ -2,6 +2,8 @@ import { paintFlags } from './flags.js';
 import { Engine } from './engine.js';
 import { TYPES, download, extOf, getFile, putFile, writeTo } from './files.js';
 import { mountPanel } from './ai/panel.js';
+import { macrosPanel } from './macros/panel.js';
+import { mountTools } from './tools.js';
 paintFlags();
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const app = q.get('app') === 'grid' ? 'grid' : 'draft';
@@ -23,7 +25,7 @@ engine.addEventListener('ready', async () => {
   file = id ? await getFile(id).catch(() => null) : null;
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
   await engine.start(file);
-  title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = false;
+  title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
 });
 engine.addEventListener('failed', (e) => {
   $('loading').hidden = false; $('loading').textContent = 'The editor needs a browser with WebGPU or WebGL 2. Update this browser, or turn on hardware acceleration in its settings.';
@@ -63,5 +65,8 @@ async function chooseplace() {
 }
 $('save').onclick = () => engine.save().catch((err) => toast(err.message));
 mountPanel({ engine, app, root: $('panel'), toggle: $('ask') });
+/** Keeps people out of the sheet while a tool is changing it. */
+const cover = (text) => { $('cover').hidden = !text; $('cover').textContent = text ?? ''; $('frame').inert = !!text; $('save').disabled = !!text; };
+if (app === 'grid') { $('tool').hidden = false; const shared = { engine, file: () => file, save: () => $('save').click(), cover }; mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared)] }); }
 title();
 window.deskwork = { engine }; // for the automated tests

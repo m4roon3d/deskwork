@@ -18,14 +18,17 @@
   <h1 id="name"></h1>
   <span id="state" role="status"></span>
   <button type="button" id="save" disabled>Save</button>
-  <button type="button" id="ask" class="primary" aria-expanded="false" aria-controls="panel" disabled>Ask Gemini</button>
+  <button type="button" id="tool" aria-expanded="false" aria-controls="tools" disabled hidden>Tools</button>
+  <button type="button" id="ask" class="primary" aria-expanded="false" aria-controls="panel" disabled><span class="roomy">Ask </span>Gemini</button>
 </header>
 <main>
   <div class="stage">
     <iframe id="frame" title="Editor" allow="clipboard-read; clipboard-write; fullscreen; local-fonts"></iframe>
     <p id="loading">Loading the editor. The first time takes longest.</p>
+    <p id="cover" role="status" hidden></p>
   </div>
-  <aside id="panel" aria-label="Gemini" hidden></aside>
+  <aside id="tools" class="side" aria-label="Tools" hidden></aside>
+  <aside id="panel" class="side" aria-label="Gemini" hidden></aside>
 </main>
 <div id="toast" role="alert" hidden><span id="toast-text"></span><button type="button" id="toast-action"></button><button type="button" id="toast-close" aria-label="Dismiss">Close</button></div>
 </body>

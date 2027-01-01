@@ -1,5 +1,16 @@
 {
-  "name": "deskwork", "private": true, "version": "0.1.0", "type": "module",
-  "scripts": { "build": "node scripts/build.mjs", "test": "node tests/app/run.mjs" },
-  "devDependencies": { "@fontsource-variable/archivo": "6.0.3", "playwright-core": "1.49.1" }
+  "name": "deskwork",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/app/run.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "6.0.3",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.49.1",
+    "vba-interpreter": "0.2.145"
+  }
 }

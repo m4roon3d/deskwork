@@ -1,6 +1,7 @@
 import { GeminiError, MODELS, ask, checkKey } from './gemini.js';
 import * as draft from './draft.js';
 import * as grid from './grid.js';
+import { el, side } from '../side.js';
 // These keep their first names too, so a saved key carries over.
 const KEY = 'mainstay.gemini.key', MODEL = 'mainstay.gemini.model';
 const KEYS_PAGE = 'https://aistudio.google.com/apikey';
@@ -8,18 +9,11 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window: lasts until the page closes */ } },
 };
-function el(tag, props = {}, ...kids) {
-  const n = Object.assign(document.createElement(tag), props);
-  n.append(...kids.filter((k) => k !== null)); return n;
-}
-
 export function mountPanel({ engine, app, root, toggle }) {
   const kit = app === 'grid' ? grid : draft;
   let key = store.get(KEY), model = MODELS.some((m) => m.id === store.get(MODEL)) ? store.get(MODEL) : MODELS[0].id;
   let useWhole = false, turns = [], busy = null, view = null;
-  const show = (open) => { root.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); document.body.classList.toggle('asking', open); if (open) { view ?? (key ? chat() : setup()); root.querySelector('input:not([type=checkbox]), textarea')?.focus(); refresh(); } };
-  toggle.onclick = () => show(root.hidden);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { show(false); toggle.focus(); } });
+  const { show } = side(root, toggle, () => { view ?? (key ? chat() : setup()); root.querySelector('input:not([type=checkbox]), textarea')?.focus(); refresh(); });
   const head = (...extra) => el('div', { className: 'panel-head' }, el('h2', { textContent: 'Gemini' }), ...extra, el('button', { type: 'button', className: 'quiet', textContent: 'Close', onclick: () => show(false) }));
 
   function setup(problem) {
