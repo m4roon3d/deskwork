@@ -13,6 +13,13 @@ export class Engine extends EventTarget {
   }
   get api() { const a = this.frame.contentWindow?.[this.id]; if (!a) throw new Error('The editor is still loading.'); return a; }
   open(name, bytes) { const copy = bytes.slice(0); this.frame.contentWindow.postMessage({ type: `${this.id}:open`, name, bytes: copy }, location.origin, [copy]); }
+  /** Shows the file, or a blank one. WordCraft opens on its own start screen, which this skips. */
+  async start(file) {
+    if (file) this.open(file.name, file.bytes);
+    if (this.app !== 'draft') return;
+    if (!file) await this.execute('file.new', {});
+    await this.execute('ui.backstage', { value: false }).catch((e) => console.warn(e));
+  }
   execute(command, params = {}) { return this.api.execute(command, params); }
   request(method, params = {}) { return this.api.request(method, params); }
   inspect() { return this.request('document.inspect', {}); }

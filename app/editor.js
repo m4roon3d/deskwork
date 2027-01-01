@@ -19,12 +19,11 @@ function toast(text, action, run) {
 $('toast-close').onclick = () => { $('toast').hidden = true; };
 
 engine.addEventListener('ready', async () => {
-  $('loading').hidden = true; $('ask').disabled = $('save').disabled = false;
   const id = q.get('id');
-  if (!id) return title();
-  file = await getFile(id).catch(() => null);
-  if (!file?.bytes) { file = null; title(); return toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
-  engine.open(file.name, file.bytes); title(); state('');
+  file = id ? await getFile(id).catch(() => null) : null;
+  if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
+  await engine.start(file);
+  title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = false;
 });
 engine.addEventListener('failed', (e) => {
   $('loading').hidden = false; $('loading').textContent = 'The editor needs a browser with WebGPU or WebGL 2. Update this browser, or turn on hardware acceleration in its settings.';
