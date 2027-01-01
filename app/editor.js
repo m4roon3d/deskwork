@@ -7,6 +7,7 @@ import { modelPanel } from './model/panel.js';
 import { queriesPanel } from './queries/panel.js';
 import { hasMacros } from './macros/project.js';
 import { mountTools } from './tools.js';
+import { mountTouch, wanted } from './touch.js';
 paintFlags();
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const app = q.get('app') === 'grid' ? 'grid' : 'draft';
@@ -30,6 +31,7 @@ engine.addEventListener('ready', async () => {
   kept = file?.kept ?? {}; await engine.start(file);
   title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
   if (tools && file?.bytes && hasMacros(file.bytes)) toast('This workbook has macros. They only run if you start them.', 'Show macros', () => tools.show('Macros'));
+  if (wanted()) mountTouch({ engine, app, frame: $('frame'), root: $('touch'), say: toast });
 });
 engine.addEventListener('failed', (e) => {
   $('loading').hidden = false; $('loading').textContent = 'The editor needs a browser with WebGPU or WebGL 2. Update this browser, or turn on hardware acceleration in its settings.';

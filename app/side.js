@@ -17,3 +17,15 @@ export function side(root, toggle, opened) {
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { me.show(false); toggle.focus(); } });
   return me;
 }
+
+/** A message or question in a dialog over the page. Gives the button pressed, or the text when `field` is given (null for Cancel). */
+export function ask(title, body, buttons, usual, field) {
+  return new Promise((done) => {
+    const d = el('dialog', { className: 'ask-box' }), close = (v) => { d.remove(); done(v); };
+    const input = field === undefined ? null : el('input', { type: 'text', value: field }); input?.setAttribute('aria-label', body);
+    d.append(el('form', { method: 'dialog', onsubmit: (e) => { e.preventDefault(); close(input ? input.value : e.submitter?.value ?? buttons[usual]); } },
+      el('h2', { textContent: title }), el('p', { textContent: body }), input, el('div', { className: 'row' }, ...buttons.map((b, i) => el('button', { value: b, textContent: b, type: input && b === 'Cancel' ? 'button' : 'submit', className: i === usual ? 'primary' : '', autofocus: !input && i === usual, onclick: input && b === 'Cancel' ? () => close(null) : null })))));
+    d.oncancel = (e) => { e.preventDefault(); if (input) close(null); else if (buttons.length === 1) close(buttons[0]); else if (buttons.includes('Cancel')) close('Cancel'); };
+    document.body.append(d); d.showModal(); (input ?? d.querySelector('[autofocus]'))?.focus(); input?.select();
+  });
+}

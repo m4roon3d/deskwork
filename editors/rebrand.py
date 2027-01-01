@@ -103,6 +103,13 @@ if app == 'draft':
          ('''            AboutLink::new(tl!("getartcraft.com/apps/wordcraft").to_string(), "https://getartcraft.com/apps/wordcraft"),
             AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
 ''', ''))
+    # The web layout is what a phone shows. Its page is as high as its text, which left a blank document as a thin strip in
+    # the middle of a grey screen, so it is at least as high as the window now.
+    edit('crates/layout/src/pass.rs', ('fn fit_web_page(pages: &mut [Page]) {', 'fn fit_web_page(pages: &mut [Page], least: f32) {'), ('    p.h = bottom + 36.0;', '    p.h = (bottom + 36.0).max(if least.is_finite() { least } else { 0.0 });'),
+         ('fit_web_page(&mut pages)', 'fit_web_page(&mut pages, opts.read_height)'))
+    edit('crates/engine/src/session/layout.rs', ('let height = if self.view.read_mode { self.view.read_height }', 'let height = if self.view.read_mode || mode == ViewMode::Web { self.view.read_height }'))
+    edit('crates/ui-egui/src/canvas.rs', ('            let changed = (app.session.view.web_width - w).abs() > 0.5;\n', '            let h = ((full.height() - 2.0 * side) / scale - 1.0).clamp(0.0, 20_000.0);\n            let changed = (app.session.view.web_width - w).abs() > 0.5 || (app.session.view.read_height - h).abs() > 0.5;\n'),
+         ('                app.session.view.web_width = w;\n', '                app.session.view.web_width = w;\n                app.session.view.read_height = h;\n'))
     # Our page has its own bar with the file's name, so the editor's would be a second one.
     edit('crates/ui-egui/src/lib.rs', ('/// WordCraft as the host and the theme pins know it.', '''/// Set by the web shell when another page hosts the editor and draws the title bar itself.
 pub static HOSTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
