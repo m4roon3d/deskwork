@@ -118,7 +118,7 @@ const tests = {
   async 'macros panel'() {
     if (!grid) return;
     const p = await session(); await p.goto(base); await openFile(p, join(root, 'tests/macros/sample.xlsm')); await ready(p); await p.waitForTimeout(real ? 1500 : 300);
-    await p.click('#tool'); await p.locator('#tools li', { hasText: 'say_hello' }).waitFor(); await shot(p, 'macros'); const box = p.locator('.ask-box');
+    await p.locator('#toast', { hasText: 'This workbook has macros' }).getByRole('button', { name: 'Show macros' }).click(); await p.locator('#tools li', { hasText: 'say_hello' }).waitFor(); await shot(p, 'macros'); const box = p.locator('.ask-box');
     await p.getByRole('button', { name: 'View code' }).click(); await p.locator('#tools pre', { hasText: 'Hello from Python!' }).waitFor(); await p.getByRole('button', { name: 'Back to macros' }).click();
     await p.locator('#tools li', { hasText: 'say_hello' }).getByRole('button', { name: 'Run' }).click(); await box.waitFor(); assert.match(await box.textContent(), /Hello from Python!/); await p.keyboard.press('Enter'); await p.locator('#tools .result', { hasText: 'without changing anything' }).waitFor();
     await p.getByRole('button', { name: 'Back to macros' }).click(); await p.getByRole('button', { name: 'Write or paste a macro' }).click();

@@ -4,6 +4,7 @@ import { TYPES, download, extOf, getFile, noteFile, putFile, writeTo } from './f
 import { mountPanel } from './ai/panel.js';
 import { macrosPanel } from './macros/panel.js';
 import { queriesPanel } from './queries/panel.js';
+import { hasMacros } from './macros/project.js';
 import { mountTools } from './tools.js';
 paintFlags();
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -27,6 +28,7 @@ engine.addEventListener('ready', async () => {
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
   kept = file?.kept ?? {}; await engine.start(file);
   title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
+  if (tools && file?.bytes && hasMacros(file.bytes)) toast('This workbook has macros. They only run if you start them.', 'Show macros', () => tools.show('Macros'));
 });
 engine.addEventListener('failed', (e) => {
   $('loading').hidden = false; $('loading').textContent = 'The editor needs a browser with WebGPU or WebGL 2. Update this browser, or turn on hardware acceleration in its settings.';
@@ -66,10 +68,11 @@ async function chooseplace() {
 }
 $('save').onclick = () => engine.save().catch((err) => toast(err.message));
 mountPanel({ engine, app, root: $('panel'), toggle: $('ask') });
+let tools = null;
 /** Keeps people out of the sheet while a tool is changing it. */
 const cover = (text) => { $('cover').hidden = !text; $('cover').textContent = text ?? ''; $('frame').inert = !!text; $('save').disabled = !!text; };
 if (app === 'grid') { $('tool').hidden = false; /** Reads or stores something that belongs with this file but isn't in it. */
   const keep = (what, value) => { if (value === undefined) return kept[what]; kept = { ...kept, [what]: value }; if (file?.id) noteFile(file.id, kept).catch((e) => console.warn(e)); return value; };
-  const shared = { engine, file: () => file, save: () => $('save').click(), cover, keep }; mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared), queriesPanel(shared)] }); }
+  const shared = { engine, file: () => file, save: () => $('save').click(), cover, keep }; tools = mountTools({ root: $('tools'), toggle: $('tool'), tools: [macrosPanel(shared), queriesPanel(shared)] }); }
 title();
 window.deskwork = { engine }; // for the automated tests
