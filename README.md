@@ -2,7 +2,7 @@
 
 Documents (Draft) and spreadsheets (Grid) in the browser, with an optional Gemini panel. Nothing runs on a server: files open, save and stay on the device.
 
-- **Names** are in `brand.json`. "Mainstay" is a working name.
+- **Names** are in `brand.json`.
 - **Editors** are the official [WordCraft](https://github.com/storytold/wordcraft) and [GridCraft](https://github.com/storytold/gridcraft) web builds, unchanged, at the versions in `engines.json`.
 - **Gemini** uses each person's own key, kept in their browser. Code is in `app/ai/`.
 
