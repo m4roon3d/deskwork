@@ -6,6 +6,7 @@ import { macrosPanel } from './macros/panel.js';
 import { modelPanel } from './model/panel.js';
 import { queriesPanel } from './queries/panel.js';
 import { mountTools } from './tools.js';
+import { mountTouch, wanted } from './touch.js';
 paintFlags();
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const app = q.get('app') === 'grid' ? 'grid' : 'draft';
@@ -28,6 +29,7 @@ engine.addEventListener('ready', async () => {
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
   kept = file?.kept ?? {}; await engine.start(file);
   title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
+  if (wanted()) mountTouch({ engine, app, frame: $('frame'), root: $('touch'), say: toast });
 });
 engine.addEventListener('failed', (e) => {
   $('loading').hidden = false; $('loading').textContent = 'The editor needs a browser with WebGPU or WebGL 2. Update this browser, or turn on hardware acceleration in its settings.';

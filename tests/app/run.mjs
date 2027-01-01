@@ -193,6 +193,15 @@ const tests = {
   async 'on a phone'() {
     for (const app of ['grid', 'draft']) {
       const p = await session({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }); await p.goto(`${base}editor.html?app=${app}`); await ready(p); await p.waitForTimeout(real ? 1500 : 100); await shot(p, `${app}-phone`);
+      const bar = p.locator('#touch'); await bar.waitFor(); assert.ok(await bar.evaluate((b) => [...b.querySelectorAll('button, select, input')].every((x) => x.offsetHeight >= 44)), 'everything in the toolbar must be big enough to tap');
+      if (app === 'grid' && grid) {
+        const box = bar.locator('input'); await box.tap(); await box.fill('Loads'); await p.keyboard.press('Enter'); await box.fill('=6*7'); await p.keyboard.press('Enter'); await p.waitForTimeout(400); assert.deepEqual((await engine(p, 'request', 'sheet.read', { range: 'A1:A2' })).values, [['Loads'], [42]]); assert.equal(await bar.locator('.cell').textContent(), 'A3');
+        await bar.locator('.cell').tap(); await p.fill('.ask-box input', 'A2'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); assert.equal(await box.inputValue(), '=6*7'); await bar.getByLabel('Number').selectOption({ label: '1,234.50' }); await bar.getByLabel('Bold').tap(); await p.waitForTimeout(400); const c = await engine(p, 'request', 'cell.get', { cell: 'A2' }); assert.equal(c.text, '42.00'); assert.ok(c.style.font.bold); await bar.getByText('Undo').tap(); await p.waitForTimeout(300); assert.ok(!(await engine(p, 'request', 'cell.get', { cell: 'A2' })).style.font.bold); await shot(p, 'grid-phone-typing');
+      }
+      if (app === 'draft' && real) {
+        await p.touchscreen.tap(190, 300); await p.waitForTimeout(600); console.log('tapping the page puts the keyboard on:', await p.evaluate(() => { const a = document.getElementById('frame').contentDocument.activeElement; return `${a?.tagName} ${a?.type ?? ''}`; }));
+        await p.keyboard.type('Notes from site'); await p.waitForTimeout(500); await bar.getByLabel('Style').selectOption({ label: 'Heading 1' }); await p.waitForTimeout(600); const b = (await engine(p, 'inspect')).blocks[0]; console.log('typed on a phone:', JSON.stringify([b.style, b.text])); await shot(p, 'draft-phone-typing');
+      }
       if (app === 'grid') { await p.click('#tool'); await p.locator('#tools', { hasText: 'This workbook has no macros.' }).waitFor(); assert.ok(!(await p.textContent('#tools')).includes('null')); await shot(p, 'grid-phone-tools'); }
       await addKey(p); await shot(p, `${app}-phone-panel`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('header').scrollWidth <= innerWidth), 'the header must fit a phone'); await p.context().close();
     }

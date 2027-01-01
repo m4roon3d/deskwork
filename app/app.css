@@ -96,6 +96,12 @@ input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; margi
 .chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin-inline: -.8rem; padding: 3px .8rem; } .chips button { flex: none; min-height: 2.1rem; padding: .2rem .7rem; font-size: .9rem; }
 .scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; font-size: .875rem; color: var(--soft); min-height: 1.6rem; } .scope strong { color: var(--ink); } .scope button { min-height: 1.8rem; padding: 0; }
 .row { display: flex; gap: .5rem; align-items: flex-end; } textarea { resize: none; field-sizing: content; max-height: 9rem; }
+/* Fingers: a toolbar under the editor */
+.touch .stage { display: flex; flex-direction: column; } .touch .stage iframe { flex: 1; min-height: 0; height: auto; }
+#touch { background: var(--paper); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.entry { display: flex; gap: .4rem; padding: .4rem .5rem 0; } .entry input { flex: 1; min-width: 0; min-height: 2.75rem; padding: .3rem .7rem; background: var(--field); border: 1px solid var(--soft); border-radius: 3px; font-size: 1rem; } .entry .cell { min-width: 3.6rem; padding-inline: .5rem; background: var(--wash); border-color: transparent; }
+.strip { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; padding: .4rem .5rem; } .strip > * { flex: none; min-height: 2.75rem; min-width: 2.75rem; } .strip button { padding: .3rem .7rem; } .strip button[aria-pressed=true] { background: var(--wash); border-color: var(--blue); }
+.strip select { font: inherit; font-weight: 550; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: .3rem .5rem; max-width: 8.5rem; } .letter { font-size: 1.1rem; } .bold { font-weight: 800; } .italic { font-style: italic; } .underline { text-decoration: underline; }
 #cover { position: absolute; inset: 0; display: grid; place-content: start center; padding-top: 5rem; background: color-mix(in srgb, var(--field) 72%, transparent); font-weight: 600; }
 .tabs { flex: 1; display: flex; gap: .2rem; margin-left: -.5rem; } .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding-inline: .5rem; font-weight: 600; color: var(--soft); } .tabs button[aria-selected=true] { color: var(--ink); border-color: var(--yellow); }
 .body { flex: 1; min-height: 0; overflow: auto; } .body > .pad { overflow: visible; }

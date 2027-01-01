@@ -1,19 +1,8 @@
-import { el, fill } from '../side.js';
+import { ask, el, fill } from '../side.js';
 import { download } from '../files.js';
 import { readMacros } from './project.js';
 
 const BUTTONS = [['OK'], ['OK', 'Cancel'], ['Abort', 'Retry', 'Ignore'], ['Yes', 'No', 'Cancel'], ['Yes', 'No'], ['Retry', 'Cancel']], ANSWER = { OK: 1, Cancel: 2, Abort: 3, Retry: 4, Ignore: 5, Yes: 6, No: 7 };
-/** A macro's message or question, in a dialog over the page. */
-function ask(title, body, buttons, usual, field) {
-  return new Promise((done) => {
-    const d = el('dialog', { className: 'ask-box' }), close = (v) => { d.remove(); done(v); };
-    const input = field === undefined ? null : el('input', { type: 'text', value: field }); input?.setAttribute('aria-label', body);
-    d.append(el('form', { method: 'dialog', onsubmit: (e) => { e.preventDefault(); close(input ? input.value : e.submitter?.value ?? buttons[usual]); } },
-      el('h2', { textContent: title }), el('p', { textContent: body }), input, el('div', { className: 'row' }, ...buttons.map((b, i) => el('button', { value: b, textContent: b, type: input && b === 'Cancel' ? 'button' : 'submit', className: i === usual ? 'primary' : '', autofocus: !input && i === usual, onclick: input && b === 'Cancel' ? () => close(null) : null })))));
-    d.oncancel = (e) => { e.preventDefault(); if (input) close(null); else if (buttons.length === 1) close(buttons[0]); else if (buttons.includes('Cancel')) close('Cancel'); };
-    document.body.append(d); d.showModal(); (input ?? d.querySelector('[autofocus]'))?.focus(); input?.select();
-  });
-}
 const START = 'Sub MyMacro()\n    \nEnd Sub\n';
 
 export function macrosPanel({ engine, file, save, cover, keep }) {
