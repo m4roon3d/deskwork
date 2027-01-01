@@ -30,6 +30,7 @@ engine.addEventListener('ready', async () => {
   if (id && !file?.bytes) { file = null; toast('That file is no longer kept in this browser. Open it again from the home screen.'); }
   kept = file?.kept ?? {}; await engine.start(file);
   title(); state(''); $('loading').hidden = true; $('ask').disabled = $('save').disabled = $('tool').disabled = false;
+  if (tools && file?.bytes && hasMacros(file.bytes)) toast('This workbook has macros. They only run if you start them.', 'Show macros', () => tools.show('Macros'));
   if (wanted()) mountTouch({ engine, app, frame: $('frame'), root: $('touch'), say: toast });
 });
 engine.addEventListener('failed', (e) => {
