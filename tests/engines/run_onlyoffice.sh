@@ -14,3 +14,6 @@ for f in "$samples"/*; do
   ( cd "$(dirname "$bin")" && LD_LIBRARY_PATH=. timeout 180 "$bin" "$out/$n.docbuilder" ) || echo "$n: builder exit $?"
   [ -s "$out/$n" ] && echo "$n: saved" || echo "$n: NOT SAVED"
 done
+run() { ( cd "$(dirname "$bin")" && LD_LIBRARY_PATH=. timeout 300 "$bin" "$1" ); }
+printf 'builder.OpenFile("%s", "");\nbuilder.SaveFile("pdf", "%s");\nbuilder.CloseFile();\n' "$samples/complex.docx" "$out/complex.pdf" > "$out/pdf.docbuilder"; run "$out/pdf.docbuilder"
+[ -n "${4:-}" ] && { echo "== large workbook"; printf 'builder.OpenFile("%s", "");\nApi.GetActiveSheet().GetRange("H1").SetValue("edited");\nbuilder.SaveFile("xlsx", "%s");\nbuilder.CloseFile();\n' "$4" "$out/../large-onlyoffice.xlsx" > "$out/large.docbuilder"; time run "$out/large.docbuilder"; }
