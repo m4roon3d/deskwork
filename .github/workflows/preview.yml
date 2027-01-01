@@ -1,0 +1,56 @@
+name: Preview
+# Publishes the unmodified WordCraft and GridCraft web builds to GitHub Pages for trying out.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, preview]
+    paths: ['preview/**', '.github/workflows/preview.yml']
+permissions:
+  contents: read
+concurrency: { group: preview, cancel-in-progress: true }
+env:
+  WORD: 0.22.0
+  GRID: 0.20.0
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          set -eu
+          mkdir -p site/licences dl; cp preview/index.html site/
+          sed -i "s/@WORD@/$WORD/; s/@GRID@/$GRID/" site/index.html
+          for a in "wordcraft $WORD" "gridcraft $GRID"; do
+            set -- $a
+            gh release download "v$2" -R "storytold/$1" -p "$1-web-$2.zip" -D dl
+            unzip -q "dl/$1-web-$2.zip" -d "dl/$1"
+            root=$(dirname "$(find "dl/$1" -name index.html | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)")
+            cp -r "$root" "site/$1"
+            curl -fsSL "https://raw.githubusercontent.com/storytold/$1/v$2/LICENSE-MIT" -o "site/licences/$1-LICENSE-MIT.txt"
+            echo "== $1"; find "site/$1" -type f -printf '%s %P\n' | sort -rn | head -12; echo; head -c 2500 "site/$1/index.html"; echo
+          done
+          du -sh site
+      - name: Check both open under a sub-folder
+        run: |
+          mkdir -p www && ln -s "$PWD/site" www/deskwork && (cd www && python3 -m http.server 8080 >/tmp/http.log 2>&1 &) && sleep 2
+          for a in wordcraft gridcraft; do
+            google-chrome --headless=new --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1280,800 --virtual-time-budget=20000 --enable-logging=stderr --screenshot="$a.png" "http://localhost:8080/deskwork/$a/" 2>&1 | grep -iE "CONSOLE|error" | head -15 || true
+            ls -l "$a.png"
+          done
+          echo "== requests"; grep -oE '"GET [^"]+" [0-9]+' /tmp/http.log | sort | uniq -c
+          if grep -E '" 404 ' /tmp/http.log | grep -vE 'favicon|\.map'; then echo "Missing files"; exit 1; fi
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with: { path: site }
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
